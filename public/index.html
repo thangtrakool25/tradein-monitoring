@@ -2,322 +2,724 @@
 <html lang="th">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trade-In Monitoring</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
-:root{--bg:#f4f6fa;--card:#fff;--ink:#172033;--muted:#718096;--line:#e6eaf0;--blue:#3157d5;--red:#d9364f;--amber:#bd7900;--green:#16865b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 Inter,"Noto Sans Thai",system-ui,sans-serif}
-.app{display:grid;grid-template-columns:235px 1fr;min-height:100vh}.side{background:#17233d;color:white;padding:25px 17px}.brand{font-weight:800;font-size:18px;margin:5px 8px 30px}.brand small{display:block;color:#aebbd2;font-size:11px;font-weight:500;letter-spacing:1.4px}
-.nav{display:block;width:100%;;padding:11px 13px;border:0;border-radius:10px;background:transparent;color:#d4dced;text-align:left;font:inherit;margin:5px 0;cursor:pointer}.nav:hover,.nav.active{background:#2d4167;color:white}.side .hint{margin:35px 8px;color:#aebbd2;font-size:12px}
-main{padding:28px;max-width:1600px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:23px}.top h1{font-size:25px;margin:0}.sub{color:var(--muted);margin-top:4px}
-.btn{border:0;border-radius:9px;padding:10px 15px;background:var(--blue);color:white;font-weight:650;cursor:pointer}.btn.secondary{background:white;color:var(--ink);border:1px solid var(--line)}.btn:hover{opacity:.85}.btn:disabled{opacity:.45;cursor:not-allowed}
-.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0}.card,.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:17px;box-shadow:0 2px 8px #17233d08}.metric-label{color:var(--muted);font-size:12px}.metric{font-size:30px;font-weight:800;margin:5px 0}.metric.red{color:var(--red)}.metric.green{color:var(--green)}.metric.amber{color:var(--amber)}
-.panel h2{font-size:16px;margin:0 0 14px}.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:13px}.toolbar input,.toolbar select,input,select{border:1px solid var(--line);border-radius:8px;padding:9px;background:white;color:var(--ink)}.toolbar input[type=search]{min-width:210px}
-table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:11px;font-weight:700;background:#fafbfe}.table-wrap{overflow:auto}.pill{padding:4px 8px;border-radius:30px;font-size:11px;font-weight:700;display:inline-block}.ok{background:#e6f6ee;color:var(--green)}.warn{background:#fff4dd;color:var(--amber)}.late{background:#ffeaed;color:var(--red)}.empty{padding:28px;text-align:center;color:var(--muted)}
-.upload{border:1.5px dashed #b9c5da;background:#f9fbff;border-radius:12px;padding:25px;text-align:center}.upload strong{display:block;margin-bottom:5px}.note{font-size:12px;color:var(--muted)}.alertbox{padding:12px;border-radius:10px;background:#fff2f3;color:#a92339;margin-top:12px;font-size:13px}.successbox{padding:12px;border-radius:10px;background:#eaf8f0;color:#176c4b;margin-top:12px;font-size:13px}.filters{display:flex;gap:8px;flex-wrap:wrap}.filters select{min-width:145px}.page{display:none}.page.active{display:block}footer{color:var(--muted);font-size:11px;margin:18px 2px}
-/* DOA workbook-style framed report */
-.doa-frame{border:1.5px solid #26364f;border-radius:4px;background:#fff;padding:16px;margin:14px 0;box-shadow:0 2px 8px #17233d0a}.doa-title{text-align:center;font-weight:800;font-size:20px;letter-spacing:.4px;margin:0 0 4px}.doa-date{text-align:center;color:#64748b;margin:0 0 16px}.doa-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}.doa-kpi{border:1px solid #9aa8ba;padding:12px;border-radius:4px;background:#f8fafc}.doa-kpi span{display:block;color:#526078;font-size:12px}.doa-kpi b{font-size:20px}.doa-table th,.doa-table td{border:1px solid #303b4d;padding:8px 9px;white-space:normal}.doa-table th{background:#e9eef5;color:#172033;text-align:center}.doa-table .num{text-align:right;white-space:nowrap}.doa-table .total td{background:#f6c7ad;font-weight:800}.doa-section-title{font-size:15px;font-weight:800;margin:15px 0 8px;border-bottom:2px solid #26364f;padding-bottom:5px}
-/* Pivot report */
-.report-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.report-summary{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.summary-chip{background:#f6f8fc;border:1px solid var(--line);border-radius:10px;padding:9px 13px}.summary-chip b{font-size:18px;margin-left:7px}.pivot-table th,.pivot-table td{border:1px solid #252525;padding:8px 10px}.pivot-table th{background:#f5f7fb;color:#172033;font-size:13px}.pivot-total{background:#f7c7ad;font-weight:800}.bucket-row{background:#f9e2d7;font-weight:700}.bucket-row td{padding:8px 10px}.branch-row td:first-child{padding-left:24px}.count-link{border:0;background:transparent;color:#2454c6;text-decoration:underline;font:inherit;font-weight:700;cursor:pointer;padding:0}.count-link:hover{color:#d9364f}.report-tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.modal-backdrop{position:fixed;inset:0;background:#10182888;display:none;align-items:center;justify-content:center;padding:18px;z-index:20}.modal-backdrop.open{display:flex}.modal{background:white;border-radius:14px;width:min(100%,1000px);max-height:85vh;overflow:auto;padding:20px;box-shadow:0 20px 60px #0003}.modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}.modal-head h2{margin:0;font-size:18px}.close-btn{border:1px solid var(--line);background:white;border-radius:8px;padding:7px 11px;cursor:pointer}.detail-table td:first-child{font-weight:650}
-@media(max-width:950px){.app{grid-template-columns:1fr}.side{padding:12px}.brand{margin:5px 8px 12px}.side nav{display:flex;overflow-x:auto;gap:5px}.nav{width:auto;min-width:max-content;margin:0}.side .hint{display:none}main{padding:17px}.cards{grid-template-columns:repeat(2,1fr)}.top{align-items:flex-start;flex-direction:column}}
-@media(max-width:500px){.cards{grid-template-columns:1fr 1fr}.metric{font-size:24px}main{padding:12px}.panel{padding:12px}}
+:root{--navy:#17233d;--blue:#3157d5;--bg:#f3f6fb;--line:#e2e8f0;--text:#172033;--muted:#64748b;--green:#16865b;--amber:#bd7900;--red:#d9364f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 system-ui,"Noto Sans Thai",sans-serif}
+.layout{min-height:100vh;display:grid;grid-template-columns:235px 1fr}
+.sidebar{background:var(--navy);color:white;padding:22px 15px}
+.brand{font-size:18px;font-weight:800;margin:5px 9px 25px}
+.brand small{display:block;color:#aebbd2;font-size:10px;letter-spacing:1.5px}
+.nav{display:block;width:100%;border:0;background:none;color:#dce5f4;text-align:left;padding:11px 13px;border-radius:9px;margin:4px 0;font:inherit;cursor:pointer}
+.nav:hover,.nav.active{background:#2d4167;color:white}
+.sidehint{color:#aebbd2;font-size:12px;margin:30px 8px}
+main{padding:26px;max-width:1600px;width:100%;margin:auto}
+.page{display:none}
+.page.active{display:block}
+.top,.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.top{margin-bottom:18px}
+.top h1{margin:0;font-size:25px}
+.sub,.muted{color:var(--muted)}
+.panel,.card{background:white;border:1px solid var(--line);border-radius:13px;padding:17px;margin-bottom:15px;box-shadow:0 2px 8px #17233d08}
+.panel h2{font-size:16px;margin:0 0 13px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:16px 0}
+.metric{font-size:29px;font-weight:800;margin:5px 0}
+.metric.green{color:var(--green)}
+.metric.amber{color:var(--amber)}
+.metric.red{color:var(--red)}
+.small{font-size:12px;color:var(--muted)}
+.btn{border:0;border-radius:8px;padding:9px 14px;background:var(--blue);color:white;font:inherit;font-weight:650;cursor:pointer}
+.btn.secondary{background:#fff;color:var(--text);border:1px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{font:inherit;border:1px solid #cbd5e1;border-radius:8px;padding:9px;background:#fff;color:var(--text)}
+.toolbar,.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 14px}
+.table-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px 9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:#f7f9fc;color:#526078;font-size:11px}
+td.num,th.num{text-align:right}
+.empty{text-align:center;color:var(--muted);padding:25px}
+.pill{display:inline-block;border-radius:30px;padding:3px 8px;font-size:11px;font-weight:700}
+.ok{background:#e6f6ee;color:var(--green)}
+.warn{background:#fff4dd;color:var(--amber)}
+.late{background:#ffeaed;color:var(--red)}
+.upload{border:1.5px dashed #b9c5da;border-radius:12px;padding:25px;text-align:center;background:#f9fbff}
+.message{padding:11px;border-radius:8px;margin-top:10px}
+.error{background:#fff0f1;color:#a92339}
+.success{background:#eaf8f0;color:#176c4b}
+.doa-frame{border:1.5px solid #26364f;background:#fff;padding:15px;margin:13px 0;border-radius:4px}
+.doa-title{text-align:center;font-weight:800;font-size:19px;margin:0 0 4px}
+.doa-date{text-align:center;color:#64748b;margin-bottom:15px}
+.doa-section{font-weight:800;border-bottom:2px solid #26364f;padding-bottom:5px;margin:14px 0 8px}
+.doa-table th,.doa-table td{border:1px solid #303b4d;padding:7px;white-space:normal}
+.doa-table th{background:#e9eef5;color:#172033;text-align:center}
+.doa-table .total td{background:#f6c7ad;font-weight:800}
+.doa-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.doa-kpi{border:1px solid #9aa8ba;padding:12px;background:#f8fafc}
+.doa-kpi span{display:block;color:#526078;font-size:12px}
+.doa-kpi b{font-size:20px}
+.tab-active{background:var(--blue)!important;color:white!important}
+.notearea{width:100%;min-height:75px}
+.modal{display:none;position:fixed;inset:0;background:#10182899;z-index:10;align-items:center;justify-content:center;padding:15px}
+.modal.open{display:flex}
+.modalbox{background:#fff;padding:18px;border-radius:13px;width:min(950px,100%);max-height:85vh;overflow:auto}
+.linkbtn{border:0;background:none;color:#2454c6;text-decoration:underline;cursor:pointer;font:inherit}
+@media(max-width:900px){
+.layout{grid-template-columns:1fr}
+.sidebar{padding:10px}
+.brand{margin:5px 8px 10px}
+.sidebar nav{display:flex;overflow:auto;gap:5px}
+.nav{width:auto;min-width:max-content;margin:0}
+.sidehint{display:none}
+main{padding:14px}
+.cards{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:520px){
+main{padding:10px}
+.cards{gap:8px}
+.card,.panel{padding:12px}
+.metric{font-size:23px}
+.doa-kpis{grid-template-columns:1fr}
+}
+@media print{
+.sidebar,.no-print{display:none!important}
+body{background:#fff}
+main{padding:0}
+.panel,.doa-frame{box-shadow:none;break-inside:avoid}
+}
 </style>
 </head>
 <body>
-<div class="app">
-<aside class="side">
-  <div class="brand">TRADE-IN<small>MONITORING SYSTEM</small></div>
-  <nav>
-    <button class="nav active" data-target="dashboardPage">▦ ภาพรวม Dashboard</button>
-    <button class="nav" data-target="recordsPage">▤ รายการ Trade-In</button>
-    <button class="nav" data-target="pivotPage">▥ รายงานอายุสินค้า</button>
-    <button class="nav" data-target="importPage">⇧ นำเข้าข้อมูล Excel</button>
-    <button class="nav" data-target="historyPage">◷ ประวัติการแจ้งเตือน</button>
-<button class="nav" data-target="doaPage">▦ DOA Apple</button>
-  </nav>
-  <div class="hint">ติดตาม SLA แยกตาม Supplier<br>KTS 15 วัน · ADD 15 วัน<br>COMPAsia 10 วัน</div>
+<div class="layout">
+<aside class="sidebar">
+<div class="brand">TRADE-IN<small>MONITORING SYSTEM</small></div>
+<nav>
+<button class="nav active" data-page="dashboard">▦ ภาพรวม Dashboard</button>
+<button class="nav" data-page="records">▤ รายการ Trade-In</button>
+<button class="nav" data-page="ageReport">▥ รายงานอายุสินค้า</button>
+<button class="nav" data-page="importPage">⇧ นำเข้า Excel</button>
+<button class="nav" data-page="history">◷ ประวัติแจ้งเตือน</button>
+<button class="nav" data-page="doa">▦ DOA Apple</button>
+</nav>
+<div class="sidehint">SLA Supplier<br>KTS 15 วัน · ADD 15 วัน<br>COMPAsia 10 วัน</div>
 </aside>
+
 <main>
-<section class="page active" id="dashboardPage">
-  <div class="top"><div><h1>Trade-In Monitoring</h1><div class="sub">ติดตามสินค้าคงค้างและ SLA การส่งคืน Supplier</div></div><div class="toolbar"><button class="btn secondary" id="exportBtn">ส่งออก Excel</button><button class="btn" onclick="showPage('importPage')">＋ นำเข้า Excel</button></div></div>
-  <div class="cards">
-    <div class="card"><div class="metric-label">สินค้าคงค้างทั้งหมด</div><div class="metric" id="total">0</div><div class="note">รายการที่ยังไม่ส่งคืน</div></div>
-    <div class="card"><div class="metric-label">ยังไม่เกิน SLA</div><div class="metric green" id="normal">0</div><div class="note">รวมรายการปกติและใกล้ครบกำหนด</div></div>
-    <div class="card"><div class="metric-label">ใกล้ครบกำหนด (ภายใน 3 วัน)</div><div class="metric amber" id="near">0</div><div class="note">เตรียมติดตามสาขา</div></div>
-    <div class="card"><div class="metric-label">เกินกำหนด SLA</div><div class="metric red" id="overdue">0</div><div class="note">ต้องติดตามทันที</div></div>
-  </div>
-  <section class="panel"><h2>สรุปตาม Supplier</h2><div class="table-wrap"><table><thead><tr><th>Supplier</th><th>SLA</th><th>คงค้าง</th><th>ใกล้ครบกำหนด</th><th>เกิน SLA</th></tr></thead><tbody id="supplierRows"><tr><td colspan="5" class="empty">นำเข้าไฟล์ Excel เพื่อเริ่มต้น</td></tr></tbody></table></div></section>
+<section class="page active" id="dashboard">
+<div class="top">
+<div>
+<h1>Trade-In Monitoring</h1>
+<div class="sub">ติดตามสินค้าคงค้างและ SLA การส่งคืน Supplier</div>
+</div>
+<button class="btn no-print" data-goto="importPage">＋ นำเข้า Excel</button>
+</div>
+
+<div class="cards">
+<div class="card"><div class="small">สินค้าคงค้างทั้งหมด</div><div class="metric" id="total">0</div></div>
+<div class="card"><div class="small">ยังไม่เกิน SLA</div><div class="metric green" id="normal">0</div></div>
+<div class="card"><div class="small">ใกล้ครบกำหนด</div><div class="metric amber" id="near">0</div></div>
+<div class="card"><div class="small">เกิน SLA</div><div class="metric red" id="overdue">0</div></div>
+</div>
+
+<div class="panel">
+<h2>สรุปตาม Supplier</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Supplier</th><th>SLA</th><th>คงค้าง</th><th>ใกล้ครบกำหนด</th><th>เกิน SLA</th></tr></thead>
+<tbody id="supplierRows"><tr><td colspan="5" class="empty">ยังไม่มีข้อมูล</td></tr></tbody>
+</table>
+</div>
+</div>
 </section>
 
-<section class="page" id="recordsPage">
-  <section class="panel">
-    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2>รายการ Trade-In คงค้าง</h2><div class="filters">
-      <select id="supplierFilter"><option value="">ทุก Supplier</option><option value="KTS">KTS</option><option value="ADD">ADD</option><option value="COMPAsia">COMPAsia</option></select>
-      <select id="statusFilter"><option value="">ทุกสถานะ SLA</option><option value="normal">ปกติ</option><option value="near">ใกล้ครบกำหนด</option><option value="late">เกิน SLA</option><option value="unknown">ตรวจสอบข้อมูล</option></select>
-      <input id="search" type="search" placeholder="ค้นหา noINV / สาขา / Serial">
-    </div></div>
-    <div class="table-wrap"><table><thead><tr><th>noINV</th><th>product_sn</th><th>สาขา</th><th>Supplier</th><th>Trade-In Date</th><th>อายุสาขา</th><th>SLA</th><th>เกิน (วัน)</th><th>สถานะ</th></tr></thead><tbody id="records"><tr><td colspan="9" class="empty">ยังไม่มีข้อมูล กรุณานำเข้า Excel</td></tr></tbody></table></div>
-  </section>
+<section class="page" id="records">
+<div class="panel">
+<div class="row">
+<h2>รายการ Trade-In คงค้าง</h2>
+<div class="filters">
+<select id="supplierFilter">
+<option value="">ทุก Supplier</option>
+<option>KTS</option><option>ADD</option><option>COMPAsia</option>
+</select>
+<select id="statusFilter">
+<option value="">ทุกสถานะ</option>
+<option value="normal">ปกติ</option>
+<option value="near">ใกล้ครบกำหนด</option>
+<option value="late">เกิน SLA</option>
+<option value="unknown">ตรวจสอบข้อมูล</option>
+</select>
+<input id="search" type="search" placeholder="ค้นหา noINV / Serial / สาขา">
+</div>
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>noINV</th><th>product_sn</th><th>สาขา</th><th>Supplier</th><th>วันที่</th><th>อายุ (วัน)</th><th>SLA</th><th>เกิน (วัน)</th><th>สถานะ</th></tr></thead>
+<tbody id="recordsRows"><tr><td colspan="9" class="empty">ยังไม่มีข้อมูล</td></tr></tbody>
+</table>
+</div>
+</div>
 </section>
 
-<section class="page" id="pivotPage">
-  <section class="panel">
-    <div class="report-head"><div><h2 style="margin-bottom:3px">รายงานสรุปอายุสินค้า Trade-In</h2><div class="sub">คำนวณช่วงอายุจาก age_inStock แยกตามสาขา</div></div><button class="btn secondary" id="refreshPivotBtn">↻ รีเฟรชรายงานปัจจุบัน</button></div>
-    <div class="report-summary"><div class="summary-chip">Serial Number ทั้งหมด <b id="pivotTotal">0</b></div><div class="summary-chip">ไม่อยู่ในช่วงที่กำหนด <b id="pivotUnclassified">0</b></div><div class="summary-chip">นำเข้าล่าสุด <b id="pivotImportedAt">-</b></div></div>
-    <div class="report-tools"><input id="pivotSearch" type="search" placeholder="ค้นหาสาขา"><button class="btn secondary" id="exportPivotBtn">Export Pivot Excel</button><button class="btn" id="exportPivotPdfBtn">พิมพ์ / บันทึก PDF</button><button class="btn secondary" id="exportDetailBtn">Export รายละเอียดทั้งหมด</button></div>
-    <div class="table-wrap"><table class="pivot-table"><thead><tr><th style="min-width:190px">age_inStock</th><th style="min-width:180px">สาขา</th><th style="min-width:130px;text-align:right">Count of product_sn</th></tr></thead><tbody id="pivotRows"><tr><td colspan="3" class="empty">กำลังโหลดรายงาน...</td></tr></tbody></table></div>
-    <div class="panel" style="margin:12px 0;padding:14px;background:#f8fafc;border:1px solid #dbe3ef;box-shadow:none">
-      <label for="pivotReportNote" style="display:block;font-weight:700;margin-bottom:7px">หมายเหตุสำหรับรายงาน</label>
-      <textarea id="pivotReportNote" rows="3" placeholder="พิมพ์หมายเหตุเพิ่มเติมที่ต้องการให้แสดงในไฟล์ PDF..." style="width:100%;resize:vertical;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;box-sizing:border-box"></textarea>
-      <div class="note" style="margin-top:5px">ข้อความในช่องนี้จะแสดงในรายงาน PDF เท่านั้น และสามารถแก้ไขได้ก่อนกดพิมพ์ / บันทึก PDF</div>
-    </div>
-    <div class="note" style="margin-top:10px">คลิกตัวเลขเพื่อดูรายละเอียดสินค้า · การจัดกลุ่มใช้ age_inStock เท่านั้น ไม่ใช้ age_ofINV</div>
-  </section>
-  <section class="panel" style="margin-top:16px">
-    <h2>ขอรายงานประจำเดือน</h2>
-    <div class="sub" style="margin-bottom:14px">แนบไฟล์ข้อมูลของเดือนที่ต้องการ ระบบจะคำนวณจากคอลัมน์ age_inStock และบันทึกประวัติรายงานแยกตามเดือน</div>
-    <div class="toolbar">
-      <label>เดือนรายงาน <input type="month" id="monthlyReportMonth"></label>
-      <input type="file" id="monthlyReportFile" accept=".xlsx,.xls,.csv">
-      <button class="btn" id="generateMonthlyReportBtn">สร้างรายงาน</button>
-    </div>
-    <div class="note">ไฟล์ต้องมีคอลัมน์ age_inStock และข้อมูลสาขา เช่น StockBranch::branch_name หรือ StockBranch::branch_code · แต่ละแถวจะนับเป็นสินค้า 1 ชิ้น</div>
-    <div id="monthlyReportMessage"></div>
-    <div id="monthlyReportResult" style="display:none;margin-top:16px">
-      <div class="report-head"><div><h2 id="monthlyReportTitle" style="margin:0">ผลรายงาน</h2><div class="sub" id="monthlyReportMeta"></div></div><button class="btn secondary" id="downloadMonthlyReportBtn">พิมพ์ / บันทึก PDF</button></div>
-      <div class="report-summary" id="monthlyReportSummary"></div>
-      <div class="table-wrap"><table class="pivot-table"><thead><tr><th>สาขา</th><th>1–15 วัน</th><th>16–20 วัน</th><th>21–30 วัน</th><th>31–40 วัน</th><th>41–50 วัน</th><th>51–60 วัน</th><th>มากกว่า 60 วัน</th><th>รวม</th></tr></thead><tbody id="monthlyReportRows"></tbody></table></div>
-    </div>
-    <div style="margin-top:22px"><h2>ประวัติรายงานรายเดือน</h2><div class="table-wrap"><table><thead><tr><th>เดือน</th><th>ไฟล์ต้นทาง</th><th>จำนวนสินค้า</th><th>จำนวนสาขา</th><th>สร้างเมื่อ</th><th>เปิดรายงาน</th></tr></thead><tbody id="monthlyReportHistory"><tr><td colspan="6" class="empty">กำลังโหลดประวัติรายงาน...</td></tr></tbody></table></div></div>
-  </section>
+<section class="page" id="ageReport">
+<div class="panel">
+<div class="row">
+<div><h2>รายงานสรุปอายุสินค้า Trade-In</h2><div class="sub">คำนวณจาก age_inStock แยกตามสาขา</div></div>
+<button class="btn secondary" id="refreshPivot">↻ รีเฟรช</button>
+</div>
+<div class="toolbar">
+<input id="pivotSearch" type="search" placeholder="ค้นหาสาขา">
+<button class="btn secondary" id="pivotExcel">Export Excel</button>
+<button class="btn" id="pivotPdf">พิมพ์ / บันทึก PDF</button>
+</div>
+<div class="cards">
+<div class="card"><div class="small">Serial Number ทั้งหมด</div><div class="metric" id="pivotTotal">0</div></div>
+<div class="card"><div class="small">ไม่อยู่ในช่วงอายุ</div><div class="metric" id="pivotUnknown">0</div></div>
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>age_inStock</th><th>สาขา</th><th class="num">Count of product_sn</th></tr></thead>
+<tbody id="pivotRows"><tr><td colspan="3" class="empty">กดรีเฟรชเพื่อโหลดรายงาน</td></tr></tbody>
+</table>
+</div>
+<label class="small" for="reportNote">หมายเหตุสำหรับ PDF</label>
+<textarea id="reportNote" class="notearea" placeholder="พิมพ์หมายเหตุเพิ่มเติม"></textarea>
+</div>
 </section>
 
 <section class="page" id="importPage">
-  <section class="panel"><h2>นำเข้าข้อมูล Excel</h2><div class="upload" id="dropZone"><strong>ลากไฟล์ Excel มาวาง หรือเลือกไฟล์</strong><span class="note">รองรับ .xlsx, .xls และ .csv</span><br><br><button class="btn secondary" onclick="document.getElementById('file').click()">เลือกไฟล์</button><input id="file" type="file" accept=".xlsx,.xls,.csv" hidden></div>
-    <div class="note" style="margin-top:12px">คอลัมน์ที่รองรับ: Supplier, noINV, product_sn, age_ofINV, age_inBranch, date_stock และชื่อสาขาจากไฟล์ต้นทาง</div><div id="importMsg"></div>
-  </section>
+<div class="panel">
+<h2>นำเข้าข้อมูล Excel</h2>
+<div class="upload">
+<b>เลือกไฟล์ Excel หรือ CSV</b>
+<p class="small">รองรับ .xlsx, .xls, .csv</p>
+<input id="tradeFile" type="file" accept=".xlsx,.xls,.csv">
+</div>
+<div class="small" style="margin-top:10px">รองรับคอลัมน์ Supplier / supplier_name, noINV, product_sn, age_inBranch, age_inStock, date_stock และชื่อสาขา</div>
+<div id="importMessage"></div>
+</div>
 </section>
 
-
-<section class="page" id="doaPage">
-  <section class="panel">
-    <div class="report-head"><div><h2>รายงาน DOA Apple</h2><div class="sub">อัปโหลดไฟล์ DOA แล้วระบบจะอ่านข้อมูลจากชีต Apple main product, Apple Accy และ HUAWEI</div></div></div>
-    <div class="upload" style="margin:14px 0">
-      <strong>เลือกไฟล์รายงาน DOA (Excel)</strong>
-      <span class="note">รองรับ .xlsx และ .xls · รองรับชีต สรุป, รายละเอียด และข้อมูลสินค้า Apple / HUAWEI</span><br><br>
-      <button class="btn secondary" onclick="document.getElementById('doaFile').click()">เลือกไฟล์ DOA</button>
-      <input id="doaFile" type="file" accept=".xlsx,.xls" hidden>
-      <div id="doaUploadMsg" class="note" style="margin-top:10px">ยังไม่ได้อัปโหลดไฟล์</div>
-    </div>
-    <div id="doaReportArea" style="display:none">
-      <div class="doa-grid">
-        <div class="doa-kpi"><span>จำนวนคงเหลือทั้งหมด</span><b id="doaTotal">0</b></div>
-        <div class="doa-kpi"><span>มูลค่าคงเหลือ (Cost)</span><b id="doaCost">0.00</b></div>
-        <div class="doa-kpi"><span>ไฟล์ที่นำเข้า</span><b id="doaFileName" style="font-size:13px;overflow-wrap:anywhere">-</b></div>
-      </div>
-      <div class="toolbar" style="margin:14px 0">
-        <button class="btn" id="doaSummaryTab">สรุป</button>
-        <button class="btn secondary" id="doaDetailTab">รายละเอียด</button>
-        <button class="btn secondary" id="doaPdfBtn">พิมพ์ / บันทึก PDF</button>
-        <button class="btn secondary" id="doaExcelBtn">Export Excel</button>
-      </div>
-      <div id="doaSummaryView"><div class="doa-frame" id="doaSummaryFrame"></div></div>
-      <div id="doaDetailView" style="display:none"><div class="doa-frame" id="doaDetailFrame"></div><div class="toolbar"><input id="doaSearch" type="search" placeholder="ค้นหาในรายละเอียด"></div><div class="doa-frame"><div class="doa-section-title">รายการสินค้า (ข้อมูลจากชีตสินค้า)</div><div class="table-wrap"><table class="doa-table"><thead><tr><th>กลุ่มสินค้า</th><th>noINV</th><th>product_sn</th><th>ชื่อสินค้า</th><th>Category</th><th>Cost_beforeVat</th><th>age_inStock</th><th>สถานะ</th></tr></thead><tbody id="doaDetailRows"></tbody></table></div></div></div>
-    </div>
-  </section>
+<section class="page" id="history">
+<div class="panel">
+<div class="row"><h2>ประวัติการแจ้งเตือน LINE</h2><button class="btn secondary" id="refreshHistory">↻ รีเฟรช</button></div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>วันเวลา</th><th>หัวข้อ</th><th>จำนวน</th><th>รายละเอียด</th></tr></thead>
+<tbody id="historyRows"><tr><td colspan="4" class="empty">ยังไม่มีข้อมูล</td></tr></tbody>
+</table>
+</div>
+</div>
 </section>
 
-<section class="page" id="historyPage">
-  <section class="panel"><h2>ประวัติการแจ้งเตือน LINE</h2><div class="toolbar"><button class="btn secondary" onclick="loadHistory()">↻ รีเฟรชประวัติ</button></div><div class="table-wrap"><table><thead><tr><th>วันและเวลา</th><th>หัวข้อ</th><th>จำนวนรายการ</th><th>รายละเอียด</th></tr></thead><tbody id="historyRows"><tr><td colspan="4" class="empty">กดเมนูประวัติการแจ้งเตือนเพื่อโหลดข้อมูล</td></tr></tbody></table></div></section>
+<section class="page" id="doa">
+<div class="panel">
+<div class="row">
+<div><h2>รายงาน DOA Apple</h2><div class="sub">อ่านชีต สรุป, รายละเอียด และชีตข้อมูลสินค้า Apple / HUAWEI</div></div>
+</div>
+<div class="upload no-print">
+<b>เลือกไฟล์รายงาน DOA (Excel)</b>
+<p class="small">รองรับ .xlsx และ .xls</p>
+<input id="doaFile" type="file" accept=".xlsx,.xls">
+<div id="doaMessage" class="small" style="margin-top:8px">ยังไม่ได้เลือกไฟล์</div>
+</div>
+
+<div id="doaArea" style="display:none">
+<div class="doa-kpis" style="margin:14px 0">
+<div class="doa-kpi"><span>จำนวนคงเหลือทั้งหมด</span><b id="doaTotal">0</b></div>
+<div class="doa-kpi"><span>มูลค่าคงเหลือ</span><b id="doaCost">0.00</b></div>
+<div class="doa-kpi"><span>ชื่อไฟล์</span><b id="doaName" style="font-size:13px;overflow-wrap:anywhere">-</b></div>
+</div>
+
+<div class="toolbar no-print">
+<button class="btn tab-active" id="doaSummaryTab">สรุป</button>
+<button class="btn secondary" id="doaDetailTab">รายละเอียด</button>
+<button class="btn secondary" id="doaPdf">พิมพ์ / บันทึก PDF</button>
+<button class="btn secondary" id="doaExcel">Export Excel</button>
+</div>
+
+<div id="doaSummaryView"><div class="doa-frame" id="doaSummary"></div></div>
+
+<div id="doaDetailView" style="display:none">
+<div class="doa-frame" id="doaDetail"></div>
+<div class="toolbar no-print"><input id="doaSearch" type="search" placeholder="ค้นหา noINV / Serial / สินค้า"></div>
+<div class="doa-frame">
+<div class="doa-section">รายการสินค้าแยกตามชีต</div>
+<div class="table-wrap">
+<table class="doa-table">
+<thead><tr><th>กลุ่มสินค้า</th><th>noINV</th><th>product_sn</th><th>ชื่อสินค้า</th><th>Category</th><th>Cost_beforeVat</th><th>age_inStock</th></tr></thead>
+<tbody id="doaItems"></tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
 </section>
-<footer>Trade-In Monitoring · KTS / ADD / COMPAsia</footer>
+
+<footer class="small">Trade-In Monitoring · KTS / ADD / COMPAsia</footer>
 </main>
 </div>
 
-<div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
-  <div class="modal"><div class="modal-head"><div><h2 id="detailTitle">รายละเอียดสินค้า</h2><div class="sub" id="detailSubtitle"></div></div><button class="close-btn" id="closeModalBtn">ปิด ✕</button></div>
-    <div class="toolbar"><input id="detailSearch" type="search" placeholder="ค้นหา noINV หรือ product_sn"><button class="btn secondary" id="exportCurrentDetailBtn">Export รายการนี้</button></div>
-    <div class="table-wrap"><table class="detail-table"><thead><tr><th>noINV</th><th>product_sn</th><th>สาขา</th><th>Supplier</th><th>age_inStock (วัน)</th></tr></thead><tbody id="detailRows"><tr><td colspan="5" class="empty">กำลังโหลด...</td></tr></tbody></table></div>
-  </div>
+<div class="modal" id="detailModal">
+<div class="modalbox">
+<div class="row"><h2 id="modalTitle">รายละเอียดสินค้า</h2><button class="btn secondary" id="closeModal">ปิด ✕</button></div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>noINV</th><th>product_sn</th><th>สาขา</th><th>Supplier</th><th>age_inStock</th></tr></thead>
+<tbody id="modalRows"></tbody>
+</table>
+</div>
+</div>
 </div>
 
 <script>
+'use strict';
 
-  const SLA={KTS:15,ADD:15,COMPASIA:10};
-const AGE_BUCKETS=[
-  {key:"1-15",label:"1-15 Day"},{key:"16-20",label:"16-20 Day"},{key:"21-30",label:"21-30 Day"},
-  {key:"31-40",label:"31-40 Day"},{key:"41-50",label:"41-50 Day"},{key:"51-60",label:"51-60 Day"},{key:"over-60",label:">60 Day"}
-];
-let rows=[];let pivotData=null;let currentDetails=[];let currentDetailContext={bucket:"",branch:""};
 const $=id=>document.getElementById(id);
-function norm(v){return String(v??"").trim().toLowerCase().replace(/[\s_\-().:]/g,"");}
-function pick(obj,keys){if(!obj||typeof obj!=="object")return"";const keysIn=Object.keys(obj);for(const key of keys){const target=norm(key);const hit=keysIn.find(k=>norm(k)===target);if(hit!==undefined&&obj[hit]!==""&&obj[hit]!=null)return obj[hit];}return"";}
-function supplier(v){const s=String(v||"").toUpperCase().replace(/[^A-Z]/g,"");if(s.includes("KTS"))return"KTS";if(s.includes("ADD"))return"ADD";if(s.includes("COMP")||s.includes("ASIA"))return"COMPAsia";return"";}
-function parseDate(v){if(v instanceof Date&&!isNaN(v))return v;if(typeof v==="number"&&window.XLSX){const p=XLSX.SSF.parse_date_code(v);if(p)return new Date(p.y,p.m-1,p.d);}const s=String(v||"").trim();if(!s)return null;const m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m){const d=+m[1],mo=+m[2];let y=+m[3];if(y>2400)y-=543;const dt=new Date(y,mo-1,d);return dt.getFullYear()===y&&dt.getMonth()===mo-1&&dt.getDate()===d?dt:null;}const dt=new Date(s);return isNaN(dt)?null:dt;}
-function dayDiff(a,b){return Math.floor((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate())-Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/86400000);}
-function fmt(value){if(value==null||value==="")return"-";const d=value instanceof Date?value:new Date(value);if(!isNaN(d))return d.toLocaleDateString("th-TH");return String(value).trim();}
-function normalizeRecord(o,i){
-  const rawSup=pick(o,["Supplier","supplier_name","ซัพพลายเออร์","Vendor"]);const sup=supplier(rawSup);
-  const dt=parseDate(pick(o,["Trade-In Date","Trade In Date","วันที่ Trade-In","วันที่รับ Trade-In","วันที่เริ่มต้น","date_poRecieve_cal"]));
-  const rawStatus=String(pick(o,["Status","สถานะ","สถานะรายการ"])||"คงค้าง").trim();
-  const returned=/ส่งคืนแล้ว|คืนแล้ว|completed|returned|closed|complete/i.test(rawStatus)||!!pick(o,["Return Date","วันที่ส่งคืน"]);
-  const noINV=String(pick(o,["noINV","no INV","Invoice No","Invoice Number","Trade-In No.","Trade In No."])||"").trim();
-  const productSN=String(pick(o,["product_sn","product sn","Product SN","PRODUCT_SN","Serial Number","Serial","S/N","IMEI"])||"").trim();
-  const id=noINV||String(pick(o,["Trade-In No.","Trade In No.","Trade-In Number","TradeInNo"])||productSN||`ROW-${i+1}`);
-  const branch=pick(o,["Branch Name","สาขา","ชื่อสาขา","Branch","StockBranch::branch_name"]);
-  const code=pick(o,["Branch Code","รหัสสาขา","StockBranch::branch_code"]);
-  const rawAge=pick(o,["Age (Days)","age_inBranch","อายุสินค้า","อายุ (วัน)"]);
-  let age=rawAge!==""&&rawAge!=null&&Number.isFinite(Number(rawAge))?Number(rawAge):dt?dayDiff(dt,new Date()):null;
-  const snapshot=parseDate(pick(o,["date_stock","Snapshot Date"]));if(snapshot&&age!=null)age+=Math.max(0,dayDiff(snapshot,new Date()));
-  const rawAgeStock=pick(o,["age_inStock","age in Stock","age_in_stock"]);
-  const ageInStock=rawAgeStock!==""&&rawAgeStock!=null&&Number.isFinite(Number(rawAgeStock))?Number(rawAgeStock):null;
-  const rawAgeInv=pick(o,["age_ofINV","age of INV","age_of_inv"]);
-  const ageOfInv=rawAgeInv!==""&&rawAgeInv!=null&&Number.isFinite(Number(rawAgeInv))?Number(rawAgeInv):null;
-  const sla=SLA[sup.toUpperCase()]||null;const over=age!=null&&sla!=null?Math.max(0,age-sla):null;
-  const state=returned?"returned":age==null||sla==null?"unknown":age>sla?"late":age>=sla-3?"near":"normal";
-  return {id:String(id),noINV,product_sn:productSN,serial:productSN,branch:String(branch||code||"ไม่ระบุสาข"),code:String(code||""),supplier:sup||String(rawSup||"ไม่ระบุ"),date:dt,age,ageInStock,ageOfInv,sla,over,state,status:rawStatus,product:String(pick(o,["Product Code","รหัสสินค้า","product_upc","ProductStore::product_name"])||"")};
+const SLA={KTS:15,ADD:15,COMPASIA:10};
+let tradeRows=[];
+let pivot=null;
+let doa=null;
+let modalItems=[];
+
+function esc(v){
+return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-function statusLabel(state){return{late:"เกิน SLA",near:"ใกล้ครบกำหนด",normal:"ปกติ",returned:"ส่งคืนแล้ว",unknown:"ตรวจสอบข้อมูล"}[state]||"ตรวจสอบข้อมูล";}
-function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function showPage(pageId){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===pageId));document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.target===pageId));if(pageId==="historyPage")loadHistory();if(pageId==="pivotPage"){loadPivot();loadMonthlyReportHistory();}window.scrollTo({top:0,behavior:"smooth"});}
-document.querySelectorAll(".nav[data-target]").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.target)));
-
-function render(){const active=rows.filter(x=>x.state!=="returned");$("total").textContent=active.length;$("normal").textContent=active.filter(x=>["normal","near"].includes(x.state)).length;$("near").textContent=active.filter(x=>x.state==="near").length;$("overdue").textContent=active.filter(x=>x.state==="late").length;
-  $("supplierRows").innerHTML=["KTS","ADD","COMPAsia"].map(s=>{const a=active.filter(x=>x.supplier===s);return `<tr><td><b>${esc(s)}</b></td><td>${SLA[s.toUpperCase()]} วัน</td><td>${a.length}</td><td>${a.filter(x=>x.state==="near").length}</td><td><b style="color:var(--red)">${a.filter(x=>x.state==="late").length}</b></td></tr>`;}).join("");
-  const sf=$("supplierFilter").value,st=$("statusFilter").value,q=$("search").value.toLowerCase();const shown=active.filter(x=>!sf||x.supplier===sf).filter(x=>!st||x.state===st).filter(x=>!q||[x.noINV,x.product_sn,x.branch,x.code,x.supplier].join(" ").toLowerCase().includes(q)).sort((a,b)=>(b.over??-1)-(a.over??-1));
-  $("records").innerHTML=shown.length?shown.map(x=>`<tr><td>${esc(x.noINV||x.id||"-")}</td><td>${esc(x.product_sn||"-")}</td><td>${esc(x.branch)} ${x.code?`<span class="note">(${esc(x.code)})</span>`:""}</td><td>${esc(x.supplier)}</td><td>${fmt(x.date)}</td><td>${x.age??"-"}</td><td>${x.sla??"-"}</td><td>${x.over??"-"}</td><td><span class="pill ${x.state==="late"?"late":x.state==="near"?"warn":x.state==="normal"?"ok":""}">${statusLabel(x.state)}</span></td></tr>`).join(""):`<tr><td colspan="9" class="empty">ไม่พบรายการ</td></tr>`;
+function norm(v){return String(v??'').toLowerCase().replace(/[\s_().:\-]/g,'');}
+function pick(o,keys){
+const ks=Object.keys(o||{});
+for(const k of keys){
+const found=ks.find(x=>norm(x)===norm(k));
+if(found!==undefined&&o[found]!==''&&o[found]!=null)return o[found];
 }
-
-async function loadPivot(){const tbody=$("pivotRows");tbody.innerHTML='<tr><td colspan="3" class="empty">กำลังโหลดรายงาน...</td></tr>';try{const response=await fetch("/api/report/pivot");const data=await response.json();if(!response.ok)throw new Error(data.error||"โหลดรายงานไม่สำเร็จ");pivotData=data;$("pivotTotal").textContent=data.total??0;$("pivotUnclassified").textContent=data.unclassified??0;$("pivotImportedAt").textContent=data.importedAt?new Date(data.importedAt).toLocaleString("th-TH"):"-";renderPivot();}catch(error){tbody.innerHTML=`<tr><td colspan="3" class="empty">${esc(error.message)} · กรุณาลองรีเฟรช</td></tr>`;}}
-function renderPivot(){if(!pivotData)return;const search=$("pivotSearch").value.trim().toLowerCase();let html="";for(const bucket of pivotData.buckets){const branchRows=bucket.branches.filter(x=>!search||x.branch.toLowerCase().includes(search));if(search&&!branchRows.length)continue;html+=`<tr class="bucket-row"><td>${esc(bucket.label)}</td><td></td><td style="text-align:right">${bucket.count?`<button class="count-link" data-bucket="${esc(bucket.key)}" data-branch="__ALL__">${bucket.count}</button>`:0}</td></tr>`;for(const item of branchRows){html+=`<tr class="branch-row"><td></td><td>${esc(item.branch)}</td><td style="text-align:right"><button class="count-link" data-bucket="${esc(bucket.key)}" data-branch="${esc(item.branch)}">${item.count}</button></td></tr>`;}}
-  html+=`<tr class="pivot-total"><td>Total</td><td></td><td style="text-align:right">${pivotData.total??0}</td></tr>`;$("pivotRows").innerHTML=html;$("pivotRows").querySelectorAll(".count-link").forEach(button=>button.addEventListener("click",()=>openDetails(button.dataset.bucket,button.dataset.branch)));}
-
-async function openDetails(bucket,branch){const bucketInfo=AGE_BUCKETS.find(x=>x.key===bucket);currentDetailContext={bucket,branch};$("detailTitle").textContent=`รายละเอียดสินค้า · ${bucketInfo?.label||bucket}`;$("detailSubtitle").textContent=branch==="__ALL__"?"ทุกสาขา":"สาขา: "+branch;$("detailRows").innerHTML='<tr><td colspan="5" class="empty">กำลังโหลด...</td></tr>';$("detailSearch").value="";$("detailModal").classList.add("open");try{const url=new URL("/api/report/details",location.origin);url.searchParams.set("bucket",bucket);url.searchParams.set("branch",branch);const response=await fetch(url);const data=await response.json();if(!response.ok)throw new Error(data.error||"โหลดรายละเอียดไม่สำเร็จ");currentDetails=data.items||[];renderDetails();$("detailSubtitle").textContent=`${branch==="__ALL__"?"ทุกสาขา":"สาขา: "+branch} · ${currentDetails.length} Serial Number`;}catch(error){$("detailRows").innerHTML=`<tr><td colspan="5" class="empty">${esc(error.message)}</td></tr>`;}}
-function renderDetails(){const q=$("detailSearch").value.toLowerCase();const shown=currentDetails.filter(x=>!q||[x.noINV,x.product_sn,x.branch,x.supplier].join(" ").toLowerCase().includes(q));$("detailRows").innerHTML=shown.length?shown.map(x=>`<tr><td>${esc(x.noINV||"-")}</td><td>${esc(x.product_sn||"-")}</td><td>${esc(x.branch||"-")}</td><td>${esc(x.supplier||"-")}</td><td>${x.ageInStock??"-"}</td></tr>`).join(""):'<tr><td colspan="5" class="empty">ไม่พบรายการ</td></tr>';}
-$("closeModalBtn").addEventListener("click",()=>$("detailModal").classList.remove("open"));$("detailModal").addEventListener("click",e=>{if(e.target===$("detailModal"))$("detailModal").classList.remove("open");});$("detailSearch").addEventListener("input",renderDetails);$("pivotSearch").addEventListener("input",renderPivot);$("refreshPivotBtn").addEventListener("click",loadPivot);
-
-function downloadSheet(data,sheetName,fileName){if(!window.XLSX){alert("โหลดระบบ Excel ไม่สำเร็จ");return;}const ws=XLSX.utils.json_to_sheet(data);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheetName);XLSX.writeFile(wb,fileName);}
-$("exportPivotBtn").addEventListener("click",()=>{if(!pivotData){alert("ยังไม่มีข้อมูลรายงาน");return;}const out=[];for(const b of pivotData.buckets){out.push({age_inStock:b.label,สาขา:"", "Count of product_sn":b.count});for(const x of b.branches)out.push({age_inStock:"",สาขา:x.branch,"Count of product_sn":x.count});}out.push({age_inStock:"Total",สาขา:"", "Count of product_sn":pivotData.total});downloadSheet(out,"Pivot Report","TradeIn_Age_Pivot.xlsx");});
-
-      const response=await fetch("/api/monthly-reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({month,sourceFile:file.name,items})});
-    const result=await response.json();if(!response.ok)throw new Error(result.error||"สร้างรายงานไม่สำเร็จ");
-    renderMonthlyReport(result.report);$("monthlyReportMessage").innerHTML=`<div class="successbox">สร้างรายงาน ${esc(monthLabel(month))} สำเร็จ · ประมวลผล ${result.report.total} รายการ</div>`;
-    await loadMonthlyReportHistory();
-  }catch(error){$("monthlyReportMessage").innerHTML=`<div class="alertbox">สร้างรายงานไม่สำเร็จ: ${esc(error.message)}</div>`;}
+return '';
 }
-$("generateMonthlyReportBtn").addEventListener("click",generateMonthlyReport);
-function escapePrint(value){
-  return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+function supName(v){
+const s=String(v||'').toUpperCase().replace(/[^A-Z]/g,'');
+if(s.includes('KTS'))return'KTS';
+if(s.includes('ADD'))return'ADD';
+if(s.includes('COMP')||s.includes('ASIA'))return'COMPAsia';
+return '';
+}
+function parseDate(v){
+if(v instanceof Date&&!isNaN(v))return v;
+if(typeof v==='number'&&window.XLSX){
+const p=XLSX.SSF.parse_date_code(v);
+return p?new Date(p.y,p.m-1,p.d):null;
+}
+if(!v)return null;
+const d=new Date(v);
+return isNaN(d)?null:d;
+}
+function dayAge(d){
+if(!d)return null;
+return Math.max(0,Math.floor((Date.now()-new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime())/86400000));
+}
+function fmtDate(d){return d?new Date(d).toLocaleDateString('th-TH'):'-';}
+
+function makeRecord(o,i){
+const s=supName(pick(o,['Supplier','supplier_name','Vendor']));
+const dt=parseDate(pick(o,['date_stock','Trade-In Date','date_poRecieve_cal','วันที่รับ']));
+const rawAge=pick(o,['age_inBranch','Age (Days)','อายุสินค้า']);
+const age=rawAge!==''&&Number.isFinite(Number(rawAge))?Number(rawAge):dayAge(dt);
+const sla=SLA[s.toUpperCase()]||null;
+const status=age==null||sla==null?'unknown':age>sla?'late':age>=sla-3?'near':'normal';
+return{
+noINV:String(pick(o,['noINV','Invoice No','Invoice Number'])||''),
+product_sn:String(pick(o,['product_sn','Product SN','Serial Number','IMEI'])||''),
+branch:String(pick(o,['StockBranch::branch_name','Branch Name','branch_name','สาขา','Branch'])||pick(o,['StockBranch::branch_code','Branch Code'])||'ไม่ระบุสาข'),
+supplier:s||String(pick(o,['Supplier','supplier_name','Vendor'])||'ไม่ระบุ'),
+date:dt,age,sla,over:age!=null&&sla?Math.max(0,age-sla):null,status
+};
 }
 
-function printMonthlyReport(){
-  if(!activeMonthlyReport){alert("ยังไม่มีข้อมูลรายงาน");return;}
-  const report=activeMonthlyReport;
-  const buckets=[
-    {key:"1-15",label:"1–15 วัน"},{key:"16-20",label:"16–20 วัน"},
-    {key:"21-30",label:"21–30 วัน"},{key:"31-40",label:"31–40 วัน"},
-    {key:"41-50",label:"41–50 วัน"},{key:"51-60",label:"51–60 วัน"},
-    {key:"over-60",label:"มากกว่า 60 วัน"}
-  ];
-  const generatedAt=new Date().toLocaleString("th-TH");
-  const branchRows=(report.branches||[]).map((b,i)=>`
-    <tr>
-      <td class="center">${i+1}</td>
-      <td>${escapePrint(b.branch||"ไม่ระบุสาข")}${b.branchCode?` <span class="code">(${escapePrint(b.branchCode)})</span>`:""}</td>
-      ${buckets.map(x=>`<td class="num">${Number(b.buckets?.[x.key]||0).toLocaleString("en-US")}</td>`).join("")}
-      <td class="num total-cell">${Number(b.total||0).toLocaleString("en-US")}</td>
-    </tr>`).join("");
-  const bucketTotals=buckets.map(x=>(report.buckets||[]).find(y=>y.key===x.key)?.count ?? (report.branches||[]).reduce((sum,b)=>sum+Number(b.buckets?.[x.key]||0),0));
-  const totalRow=`<tr class="grand-total"><td colspan="2">รวมทั้งหมด</td>${bucketTotals.map(n=>`<td class="num">${Number(n).toLocaleString("en-US")}</td>`).join("")}<td class="num">${Number(report.classified||0).toLocaleString("en-US")}</td></tr>`;
-  const html=`<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trade-In Age Report ${escapePrint(report.month)}</title>
-  <style>
-    @page{size:A4 landscape;margin:12mm 10mm 14mm}
-    *{box-sizing:border-box}body{font-family:"Noto Sans Thai",Tahoma,Arial,sans-serif;color:#172033;margin:0;font-size:10pt;line-height:1.45}
-    h1{font-size:19pt;margin:0 0 3mm;color:#14213d} .subtitle{font-size:10pt;color:#526078;margin-bottom:5mm}
-    .topline{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #244a87;padding-bottom:4mm;margin-bottom:5mm}
-    .brand{font-size:9pt;font-weight:bold;letter-spacing:1px;color:#244a87}.meta{font-size:8.5pt;color:#526078;text-align:right}
-    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;margin:0 0 6mm}
-    .stat{border:1px solid #cbd5e1;border-radius:3mm;padding:3mm 4mm;background:#f7f9fc}.stat span{display:block;font-size:8pt;color:#64748b}.stat strong{font-size:15pt;color:#172033}
-    table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.5pt}thead{display:table-header-group}tfoot{display:table-footer-group}tr{break-inside:avoid;page-break-inside:avoid}
-    th,td{border:1px solid #aeb8c7;padding:2.2mm 1.5mm;vertical-align:middle}th{background:#eaf0f8;color:#1d355b;font-weight:bold;text-align:center;white-space:normal}
-    td.num{text-align:right;font-variant-numeric:tabular-nums}td.center{text-align:center}.code{color:#64748b;font-size:8pt}.total-cell{font-weight:bold;background:#f5f7fa}
-    .grand-total td{font-weight:bold;background:#e7edf6;border-top:2px solid #526078}
-    .foot{margin-top:5mm;padding-top:3mm;border-top:1px solid #cbd5e1;display:flex;justify-content:space-between;color:#64748b;font-size:8pt}
-    .note{margin-top:3mm;color:#64748b;font-size:8pt}
-    @media screen{body{padding:12mm}.print-hint{background:#fff7df;border:1px solid #e5c56b;padding:3mm;margin-bottom:5mm;font-size:9pt}}
-    @media print{.print-hint{display:none}}
-  </style></head><body>
-  <div class="print-hint">หน้าต่างพิมพ์จะเปิดขึ้นอัตโนมัติ · เลือกปลายทางเป็น “บันทึกเป็น PDF / Save as PDF” เพื่อดาวน์โหลดรายงาน</div>
-  <div class="topline"><div><div class="brand">TRADE-IN MONITORING SYSTEM</div><h1>รายงานสรุปอายุสินค้า Trade-In</h1><div class="subtitle">ประจำเดือน ${escapePrint(monthLabel(report.month))} · คำนวณจาก age_inStock</div></div><div class="meta">วันที่จัดทำ: ${escapePrint(generatedAt)}<br>ไฟล์ต้นทาง: ${escapePrint(report.sourceFile||"-")}</div></div>
-  <div class="stats">
-    <div class="stat"><span>สินค้าทั้งหมด</span><strong>${Number(report.total||0).toLocaleString("en-US")} รายการ</strong></div>
-    <div class="stat"><span>จัดกลุ่มตามช่วงอายุได้</span><strong>${Number(report.classified||0).toLocaleString("en-US")} รายการ</strong></div>
-    <div class="stat"><span>ไม่อยู่ในช่วงอายุ</span><strong>${Number(report.unclassified||0).toLocaleString("en-US")} รายการ</strong></div>
-    <div class="stat"><span>จำนวนสาขา</span><strong>${(report.branches||[]).length.toLocaleString("en-US")} สาขา</strong></div>
-  </div>
-  <table><colgroup><col style="width:6%"><col style="width:22%">${buckets.map(()=>'<col style="width:8.4%">').join("")}<col style="width:9.2%"></colgroup>
-    <thead><tr><th>ลำดับ</th><th>สาขา</th>${buckets.map(x=>`<th>${x.label}</th>`).join("")}<th>รวม</th></tr></thead>
-    <tbody>${branchRows||'<tr><td colspan="10" style="text-align:center">ไม่มีข้อมูลรายงาน</td></tr>'}</tbody>
-    <tfoot>${totalRow}</tfoot>
-  </table>
-  <div class="note">หมายเหตุ: จำนวนสินค้าในแต่ละช่วงอายุคำนวณจาก age_inStock โดยนับ 1 แถวเป็นสินค้า 1 ชิ้น และไม่ใช้ age_ofINV ในการจัดกลุ่ม</div>
-  <div class="foot"><span>Trade-In Monitoring · KTS / ADD / COMPAsia</span><span>เอกสารสรุปรายงานประจำเดือน</span></div>
-  <script>window.addEventListener('load',()=>setTimeout(()=>window.print(),350));<\/script>
-  </body></html>`;
-  const win=window.open("","_blank");
-  if(!win){alert("เบราว์เซอร์บล็อกหน้าต่างรายงาน กรุณาอนุญาต Pop-up สำหรับเว็บไซต์นี้แล้วลองอีกครั้ง");return;}
-  win.document.open();win.document.write(html);win.document.close();
+function showPage(id){
+document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));
+document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
+if(id==='ageReport')loadPivot();
+if(id==='history')loadHistory();
+}
+document.querySelectorAll('.nav[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+document.querySelectorAll('[data-goto]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.goto)));
+
+function renderTrade(){
+const active=tradeRows.filter(x=>x.status!=='returned');
+$('total').textContent=active.length;
+$('normal').textContent=active.filter(x=>['normal','near'].includes(x.status)).length;
+$('near').textContent=active.filter(x=>x.status==='near').length;
+$('overdue').textContent=active.filter(x=>x.status==='late').length;
+
+$('supplierRows').innerHTML=['KTS','ADD','COMPAsia'].map(s=>{
+const a=active.filter(x=>x.supplier===s);
+return `<tr><td><b>${s}</b></td><td>${SLA[s.toUpperCase()]} วัน</td><td>${a.length}</td><td>${a.filter(x=>x.status==='near').length}</td><td>${a.filter(x=>x.status==='late').length}</td></tr>`;
+}).join('');
+
+const q=$('search').value.toLowerCase();
+const sf=$('supplierFilter').value;
+const st=$('statusFilter').value;
+const shown=active.filter(x=>(!sf||x.supplier===sf)&&(!st||x.status===st)&&(!q||[x.noINV,x.product_sn,x.branch,x.supplier].join(' ').toLowerCase().includes(q)));
+
+$('recordsRows').innerHTML=shown.length?shown.map(x=>`
+<tr>
+<td>${esc(x.noINV||'-')}</td><td>${esc(x.product_sn||'-')}</td>
+<td>${esc(x.branch)}</td><td>${esc(x.supplier)}</td>
+<td>${fmtDate(x.date)}</td><td>${x.age??'-'}</td>
+<td>${x.sla??'-'}</td><td>${x.over??'-'}</td>
+<td><span class="pill ${x.status==='late'?'late':x.status==='near'?'warn':x.status==='normal'?'ok':''}">${({late:'เกิน SLA',near:'ใกล้ครบกำหนด',normal:'ปกติ',unknown:'ตรวจสอบข้อมูล'})[x.status]}</span></td>
+</tr>`).join(''):'<tr><td colspan="9" class="empty">ไม่พบข้อมูล</td></tr>';
+}
+['search','supplierFilter','statusFilter'].forEach(id=>$(id).addEventListener('input',renderTrade));
+
+async function loadTrade(){
+try{
+const r=await fetch('/api/data');
+if(!r.ok)throw Error('โหลดข้อมูล Server ไม่สำเร็จ');
+const d=await r.json();
+if(Array.isArray(d.items)){
+tradeRows=d.items.map((x,i)=>makeRecord(x,i));
+renderTrade();
+}
+}catch(e){console.warn(e.message);}
 }
 
-$("downloadMonthlyReportBtn").addEventListener("click",printMonthlyReport);
+async function importTrade(file){
+if(!file)return;
+const box=$('importMessage');
+box.innerHTML='<div class="message">กำลังอ่านไฟล์...</div>';
+try{
+if(!window.XLSX)throw Error('โหลดตัวอ่าน Excel ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต');
+const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+const data=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+if(!data.length)throw Error('ไม่พบข้อมูลในไฟล์');
+const selected=data.filter(o=>supName(pick(o,['Supplier','supplier_name','Vendor'])));
+if(!selected.length)throw Error('ไม่พบ Supplier KTS, ADD หรือ COMPAsia');
+tradeRows=selected.map(makeRecord);
+renderTrade();
+const r=await fetch('/api/import',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({items:tradeRows})
+});
+const result=await r.json();
+if(!r.ok)throw Error(result.error||'บันทึกข้อมูลไม่สำเร็จ');
+box.innerHTML=`<div class="message success">นำเข้าสำเร็จ ${tradeRows.length} รายการ</div>`;
+showPage('dashboard');
+}catch(e){
+box.innerHTML=`<div class="message error">นำเข้าไม่สำเร็จ: ${esc(e.message)}</div>`;
+}
+}
+$('tradeFile').addEventListener('change',e=>{
+importTrade(e.target.files[0]);
+e.target.value='';
+});
 
-async function loadHistory(){const tbody=$("historyRows");tbody.innerHTML='<tr><td colspan="4" class="empty">กำลังโหลดประวัติ...</td></tr>';try{const response=await fetch("/api/notifications");if(!response.ok)throw new Error("โหลดประวัติไม่สำเร็จ");const data=await response.json();tbody.innerHTML=data.length?data.map(x=>`<tr><td>${esc(new Date(x.createdAt).toLocaleString("th-TH"))}</td><td>${esc(x.heading)}</td><td>${esc(x.count)} รายการ</td><td>${esc((x.details||[]).join(" / "))}</td></tr>`).join(""):'<tr><td colspan="4" class="empty">ยังไม่มีประวัติการแจ้งเตือน</td></tr>';}catch(error){tbody.innerHTML=`<tr><td colspan="4" class="empty">${esc(error.message)}</td></tr>`;}}
+async function loadPivot(){
+const body=$('pivotRows');
+body.innerHTML='<tr><td colspan="3" class="empty">กำลังโหลด...</td></tr>';
+try{
+const r=await fetch('/api/report/pivot');
+const d=await r.json();
+if(!r.ok)throw Error(d.error||'โหลดรายงานไม่สำเร็จ');
+pivot=d;
+$('pivotTotal').textContent=d.total??0;
+$('pivotUnknown').textContent=d.unclassified??0;
+renderPivot();
+}catch(e){
+body.innerHTML=`<tr><td colspan="3" class="empty">${esc(e.message)}</td></tr>`;
+}
+}
 
-let doaReport=null;
+function renderPivot(){
+if(!pivot)return;
+const q=$('pivotSearch').value.toLowerCase();
+let html='';
+(pivot.buckets||[]).forEach(b=>{
+const bs=(b.branches||[]).filter(x=>!q||String(x.branch).toLowerCase().includes(q));
+if(q&&!bs.length)return;
+html+=`<tr style="background:#f9e2d7;font-weight:bold"><td>${esc(b.label)}</td><td></td><td class="num">${b.count}</td></tr>`;
+bs.forEach(x=>{
+html+=`<tr><td></td><td>${esc(x.branch)}</td><td class="num"><button class="linkbtn" data-bucket="${esc(b.key)}" data-branch="${esc(x.branch)}">${x.count}</button></td></tr>`;
+});
+});
+html+=`<tr style="background:#f6c7ad;font-weight:bold"><td>Total</td><td></td><td class="num">${pivot.total||0}</td></tr>`;
+$('pivotRows').innerHTML=html;
+$('pivotRows').querySelectorAll('button[data-bucket]').forEach(b=>b.addEventListener('click',()=>openDetail(b.dataset.bucket,b.dataset.branch)));
+}
+$('pivotSearch').addEventListener('input',renderPivot);
+$('refreshPivot').addEventListener('click',loadPivot);
+
+async function openDetail(bucket,branch){
+$('modalTitle').textContent=`รายละเอียด ${bucket} · ${branch}`;
+$('modalRows').innerHTML='<tr><td colspan="5" class="empty">กำลังโหลด...</td></tr>';
+$('detailModal').classList.add('open');
+try{
+const u=new URL('/api/report/details',location.origin);
+u.searchParams.set('bucket',bucket);
+u.searchParams.set('branch',branch);
+const r=await fetch(u);
+const d=await r.json();
+if(!r.ok)throw Error(d.error||'โหลดรายละเอียดไม่สำเร็จ');
+modalItems=d.items||[];
+$('modalRows').innerHTML=modalItems.map(x=>`
+<tr><td>${esc(x.noINV||'-')}</td><td>${esc(x.product_sn||'-')}</td>
+<td>${esc(x.branch||'-')}</td><td>${esc(x.supplier||'-')}</td><td>${x.ageInStock??'-'}</td></tr>
+`).join('')||'<tr><td colspan="5" class="empty">ไม่มีข้อมูล</td></tr>';
+}catch(e){
+$('modalRows').innerHTML=`<tr><td colspan="5" class="empty">${esc(e.message)}</td></tr>`;
+}
+}
+$('closeModal').addEventListener('click',()=>$('detailModal').classList.remove('open'));
+$('detailModal').addEventListener('click',e=>{
+if(e.target===$('detailModal'))$('detailModal').classList.remove('open');
+});
+
+function exportRows(data,name){
+if(!window.XLSX){alert('โหลด Excel library ไม่สำเร็จ');return;}
+const wb=XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(data),name.slice(0,31));
+XLSX.writeFile(wb,name+'.xlsx');
+}
+$('pivotExcel').addEventListener('click',()=>{
+if(!pivot){alert('ยังไม่มีรายงาน');return;}
+const a=[];
+(pivot.buckets||[]).forEach(b=>{
+a.push({age_inStock:b.label,สาขา:'',จำนวน:b.count});
+(b.branches||[]).forEach(x=>a.push({age_inStock:'',สาขา:x.branch,จำนวน:x.count}));
+});
+exportRows(a,'TradeIn_Age_Report');
+});
+
+$('pivotPdf').addEventListener('click',()=>{
+if(!pivot){alert('ยังไม่มีรายงาน');return;}
+const rows=(pivot.buckets||[]).map(b=>
+`<tr class="bucket"><td colspan="2">${esc(b.label)}</td><td>${b.count}</td></tr>`+
+(b.branches||[]).map(x=>`<tr><td></td><td>${esc(x.branch)}</td><td>${x.count}</td></tr>`).join('')
+).join('');
+printHtml(`<h1>รายงานสรุปอายุสินค้า Trade-In</h1>
+<p>ทั้งหมด ${pivot.total||0} รายการ</p>
+<table><tr><th>age_inStock</th><th>สาขา</th><th>จำนวน</th></tr>${rows}
+<tr><th colspan="2">Total</th><th>${pivot.total||0}</th></tr></table>
+<p>หมายเหตุ: ${esc($('reportNote').value).replace(/\n/g,'<br>')}</p>`,'Trade-In Age Report');
+});
+
+async function loadHistory(){
+try{
+const r=await fetch('/api/notifications');
+const d=await r.json();
+if(!r.ok)throw Error(d.error||'โหลดประวัติไม่สำเร็จ');
+$('historyRows').innerHTML=d.length?d.map(x=>`
+<tr><td>${esc(new Date(x.createdAt).toLocaleString('th-TH'))}</td>
+<td>${esc(x.heading||'-')}</td><td>${esc(x.count||0)}</td>
+<td>${esc((x.details||[]).join(' / '))}</td></tr>
+`).join(''):'<tr><td colspan="4" class="empty">ยังไม่มีประวัติ</td></tr>';
+}catch(e){
+$('historyRows').innerHTML=`<tr><td colspan="4" class="empty">${esc(e.message)}</td></tr>`;
+}
+}
+$('refreshHistory').addEventListener('click',loadHistory);
+
+function printHtml(body,title){
+const w=window.open('','_blank');
+if(!w){alert('กรุณาอนุญาต Pop-up เพื่อพิมพ์รายงาน');return;}
+w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${esc(title)}</title>
+<style>
+@page{size:A4 landscape;margin:12mm}
+body{font:12px Tahoma,"Noto Sans Thai",sans-serif;color:#172033}
+h1{text-align:center}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #344054;padding:7px}
+th{background:#e9eef5}
+.bucket{background:#f9e2d7;font-weight:bold}
+p{white-space:pre-wrap}
+.doa-frame{border:1px solid #26364f;padding:12px;margin:10px 0}
+.doa-title{text-align:center;font-size:18px;font-weight:bold}
+.doa-date{text-align:center;margin-bottom:10px}
+.doa-section{font-weight:bold;border-bottom:2px solid #26364f;margin:10px 0}
+.doa-table th,.doa-table td{border:1px solid #303b4d;padding:5px}
+.doa-table th{background:#e9eef5}
+.doa-table .total td{background:#f6c7ad;font-weight:bold}
+</style></head><body>${body}
+<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script>
+</body></html>`);
+w.document.close();
+}
+
+// DOA Apple report
 const DOA_SHEETS=[
-  {name:"Apple main product",label:"Apple main product"},
-  {name:"Apple Accy",label:"Apple Accy"},
-  {name:"HUAWEI",label:"HUAWEI"}
+{name:'Apple main product',label:'Apple main product'},
+{name:'Apple Accy',label:'Apple Accy'},
+{name:'HUAWEI',label:'HUAWEI'}
 ];
-function doaNum(v){if(v===null||v===undefined||v==="")return 0;const n=Number(String(v).replace(/,/g,"").trim());return Number.isFinite(n)?n:0;}
-function doaVal(o,keys){for(const k of keys){if(o[k]!==undefined&&o[k]!==null&&String(o[k]).trim()!=="")return o[k];}return "";}
-function doaFindSheet(wb,name){const actual=wb.SheetNames.find(n=>String(n).trim().toLowerCase()===name.trim().toLowerCase());if(!actual)throw new Error(`ไม่พบชีต "${name}" ในไฟล์`);return wb.Sheets[actual];}
-function doaRowsFromSheet(wb,sheetName,label){
-  const raw=XLSX.utils.sheet_to_json(doaFindSheet(wb,sheetName),{defval:"",raw:false});
-  return raw.filter(o=>String(doaVal(o,["product_sn","Product SN","Serial Number"])).trim()!=="").map(o=>({group:label,date:doaVal(o,["date_stock"]),noINV:doaVal(o,["noINV","NoINV"]),serial:String(doaVal(o,["product_sn","Product SN","Serial Number"])).trim(),name:doaVal(o,["ProductStore::product_name","product_name","Product Name"]),category:doaVal(o,["ProductStore::product_Category","product_Category","Category"]),subcategory:doaVal(o,["ProductStore::product_SubCategory","product_SubCategory","SubCategory"]),cost:doaNum(doaVal(o,["Cost_beforeVat","Cost Before Vat","cost"])),age:doaVal(o,["age_inStock","ageInStock"]),status:doaVal(o,["สถานะ","สถานะ.1","Status","status"])||"ไม่ระบุสถานะ",brand:doaVal(o,["ProductStore::product_brand"]),model:doaVal(o,["ProductStore::product_model"])}));
-}
-function doaMatrix(wb,name){return XLSX.utils.sheet_to_json(doaFindSheet(wb,name),{header:1,defval:"",raw:true});}
-function doaMoney(v){return doaNum(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
 
-  function doaRender(){
-  if(!doaReport)return;
-  const items=doaReport.items, sum=doaReport.summaryMatrix, detail=doaReport.detailMatrix;
-  const totalRow=(sum||[]).find(r=>String(r[1]||"").trim().toLowerCase()==="total")||[];
-  const totalUnits=doaNum(totalRow[5]), totalCost=doaNum(totalRow[6]);
-  $("doaTotal").textContent=totalUnits.toLocaleString("en-US");
-  $("doaCost").textContent=doaMoney(totalCost);
-  $("doaFileName").textContent=doaReport.fileName;
-  const sumRows=(sum||[]).slice(3).filter(r=>r[1]!==""&&r[1]!==null);
-  let summaryHtml=`<div class="doa-title">DEAD ON ARRIVAL (DOA)</div><div class="doa-date">${esc(doaReport.reportDate||"")}</div><div class="doa-section-title">สรุปยอด DOA</div><div class="table-wrap"><table class="doa-table"><thead><tr><th>รายละเอียด</th><th>ยอดยกมา</th><th>เพิ่มขึ้น</th><th>ลดลง</th><th>คงเหลือ</th><th>TOTAL (Cost)</th></tr></thead><tbody>`;
-  summaryHtml+=sumRows.map(r=>{const isTotal=String(r[1]).trim().toLowerCase()==="total";return `<tr class="${isTotal?'total':''}"><td>${esc(r[1])}</td><td class="num">${doaNum(r[2]).toLocaleString("en-US")}</td><td class="num">${doaNum(r[3]).toLocaleString("en-US")}</td><td class="num">${doaNum(r[4]).toLocaleString("en-US")}</td><td class="num">${doaNum(r[5]).toLocaleString("en-US")}</td><td class="num">${doaMoney(r[6])}</td></tr>`;}).join("");
-  summaryHtml+=`</tbody></table></div>`;
-  $("doaSummaryFrame").innerHTML=summaryHtml;
-  const detailRows=(detail||[]).slice(4).filter(r=>r[1]!==""&&r[1]!==null);
-  const detailHtml=`<div class="doa-title">รายละเอียด DOA</div><div class="doa-date">${esc(doaReport.reportDate||"")}</div><div class="doa-section-title">สรุปตามสถานะสินค้า</div><div class="table-wrap"><table class="doa-table"><thead><tr><th>รายละเอียด</th><th>หมายเหตุ</th><th>Apple main product<br>Units</th><th>Apple main product<br>Cost_beforeVat</th><th>Apple Accy<br>Units</th><th>Apple Accy<br>Cost_beforeVat</th><th>HUAWEI<br>Units</th><th>HUAWEI<br>Cost_beforeVat</th><th>TOTAL<br>Units</th><th>TOTAL<br>Cost_beforeVat</th></tr></thead><tbody>${detailRows.map(r=>{const t=String(r[1]).trim().toLowerCase()==="total";return `<tr class="${t?'total':''}"><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="num">${r[3]===""?"":doaNum(r[3]).toLocaleString("en-US")}</td><td class="num">${r[4]===""?"":doaMoney(r[4])}</td><td class="num">${r[5]===""?"":doaNum(r[5]).toLocaleString("en-US")}</td><td class="num">${r[6]===""?"":doaMoney(r[6])}</td><td class="num">${r[7]===""?"":doaNum(r[7]).toLocaleString("en-US")}</td><td class="num">${r[8]===""?"":doaMoney(r[8])}</td><td class="num">${r[11]===""?"":doaNum(r[11]).toLocaleString("en-US")}</td><td class="num">${r[12]===""?"":doaMoney(r[12])}</td></tr>`;}).join("")}</tbody></table></div>`;
-  $("doaDetailFrame").innerHTML=detailHtml;
-  doaRenderDetails();
+function dnum(v){
+const n=Number(String(v??'').replace(/,/g,''));
+return Number.isFinite(n)?n:0;
 }
-function doaRenderDetails(){if(!doaReport)return;const q=($("doaSearch").value||"").trim().toLowerCase();const shown=doaReport.items.filter(x=>!q||[x.group,x.noINV,x.serial,x.name,x.category,x.status].join(" ").toLowerCase().includes(q));$("doaDetailRows").innerHTML=shown.length?shown.map(x=>`<tr><td>${esc(x.group)}</td><td>${esc(x.noINV||"-")}</td><td>${esc(x.serial)}</td><td>${esc(x.name||"-")}</td><td>${esc(x.category||"-")}</td><td class="num">${doaMoney(x.cost)}</td><td class="num">${esc(x.age||"-")}</td><td>${esc(x.status)}</td></tr>`).join(""):`<tr><td colspan="8" class="empty">ไม่พบรายการ</td></tr>`;}
-async function importDoaFile(file){if(!file)return;$("doaUploadMsg").textContent="กำลังอ่านไฟล์...";try{if(!window.XLSX)throw new Error("โหลดระบบอ่าน Excel ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต");const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});const summaryMatrix=doaMatrix(wb,"สรุป"),detailMatrix=doaMatrix(wb,"รายละเอียด");let items=[];DOA_SHEETS.forEach(s=>{const actual=wb.SheetNames.find(n=>String(n).trim().toLowerCase()===s.name.trim().toLowerCase());if(actual)items=items.concat(doaRowsFromSheet(wb,s.name,s.label));});if(!summaryMatrix.length||!detailMatrix.length)throw new Error("ไม่พบชีตสรุปหรือรายละเอียดในไฟล์");if(!items.length)throw new Error("อ่านชีตสรุป/รายละเอียดได้ แต่ไม่พบ product_sn ในชีตข้อมูลสินค้า");const dateCell=summaryMatrix?.[2]?.[1];const reportDate=dateCell instanceof Date?dateCell.toLocaleDateString("th-TH"):String(dateCell||"");doaReport={items,summaryMatrix,detailMatrix,fileName:file.name,reportDate,createdAt:new Date()};$("doaReportArea").style.display="block";$("doaUploadMsg").innerHTML=`<span style="color:var(--green);font-weight:700">อ่านไฟล์สำเร็จ</span> · อ่านข้อมูล ${items.length.toLocaleString("en-US")} รายการ พร้อมชีตสรุปและรายละเอียด`;doaRender();showDoaTab("summary");}catch(e){$("doaUploadMsg").innerHTML=`<span style="color:var(--red)">${esc(e.message)}</span>`;}}
-function showDoaTab(tab){const summary=tab==="summary";$("doaSummaryView").style.display=summary?"block":"none";$("doaDetailView").style.display=summary?"none":"block";$("doaSummaryTab").className=summary?"btn":"btn secondary";$("doaDetailTab").className=summary?"btn secondary":"btn";}
-function exportDoaExcel(){if(!doaReport){alert("กรุณาอัปโหลดไฟล์ DOA ก่อน");return;}const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(doaReport.summaryMatrix),"สรุป");XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(doaReport.detailMatrix),"รายละเอียด");const data=[ ["กลุ่มสินค้า","date_stock","noINV","product_sn","ชื่อสินค้า","Category","SubCategory","Cost_beforeVat","age_inStock","สถานะ"],...doaReport.items.map(x=>[x.group,x.date,x.noINV,x.serial,x.name,x.category,x.subcategory,x.cost,x.age,x.status])];XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),"รายการสินค้า");XLSX.writeFile(wb,`DOA_Apple_Report_${new Date().toISOString().slice(0,10)}.xlsx`);}
-function printDoaPdf(){if(!doaReport){alert("กรุณาอัปโหลดไฟล์ DOA ก่อน");return;}const sumRows=(doaReport.summaryMatrix||[]).slice(3).filter(r=>r[1]!==""&&r[1]!==null);const summary=sumRows.map(r=>`<tr><td>${escapePrint(r[1])}</td>${[2,3,4,5].map(i=>`<td class="num">${doaNum(r[i]).toLocaleString("en-US")}</td>`).join("")}<td class="num">${doaMoney(r[6])}</td></tr>`).join("");const dRows=(doaReport.detailMatrix||[]).slice(4).filter(r=>r[1]!==""&&r[1]!==null);const detail=dRows.map(r=>`<tr><td>${escapePrint(r[1])}</td><td>${escapePrint(r[2])}</td>${[3,4,5,6,7,8,11,12].map(i=>`<td class="num">${r[i]===""?"":(i%2===1?doaNum(r[i]).toLocaleString("en-US"):doaMoney(r[i]))}</td>`).join("")}</tr>`).join("");const html=`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>DOA Apple Report</title><style>@page{size:A4 landscape;margin:10mm}body{font:10px/1.45 Tahoma,"Noto Sans Thai",Arial,sans-serif;color:#172033}h1{text-align:center;font-size:20px;margin:0 0 5px}.sub{text-align:center;color:#64748b;margin-bottom:14px}.frame{border:1.5px solid #26364f;padding:12px;margin:12px 0}h2{font-size:14px;border-bottom:2px solid #26364f;padding-bottom:5px}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #303b4d;padding:5px}th{background:#e9eef5;text-align:center}.num{text-align:right;white-space:nowrap}.total td{background:#f6c7ad;font-weight:bold}.hint{background:#fff7df;padding:8px;margin-bottom:12px}@media print{.hint{display:none}}</style></head><body><div class="hint">เลือก “บันทึกเป็น PDF / Save as PDF” ในหน้าต่างพิมพ์</div><div class="frame"><h1>DEAD ON ARRIVAL (DOA)</h1><div class="sub">${escapePrint(doaReport.reportDate)} · ${escapePrint(doaReport.fileName)}</div><h2>สรุป</h2><table><thead><tr><th>รายละเอียด</th><th>ยอดยกมา</th><th>เพิ่มขึ้น</th><th>ลดลง</th><th>คงเหลือ</th><th>TOTAL (Cost)</th></tr></thead><tbody>${summary}</tbody></table></div><div class="frame"><h1>รายละเอียด DOA</h1><table><thead><tr><th>รายละเอียด</th><th>หมายเหตุ</th><th>Apple Units</th><th>Apple Cost</th><th>Accy Units</th><th>Accy Cost</th><th>HUAWEI Units</th><th>HUAWEI Cost</th><th>Total Units</th><th>Total Cost</th></tr></thead><tbody>${detail}</tbody></table></div><script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`;const win=window.open("","_blank");if(!win){alert("กรุณาอนุญาต Pop-up เพื่อสร้าง PDF");return;}win.document.open();win.document.write(html);win.document.close();}
-$("doaFile").addEventListener("change",e=>importDoaFile(e.target.files[0]));$("doaSummaryTab").addEventListener("click",()=>showDoaTab("summary"));$("doaDetailTab").addEventListener("click",()=>showDoaTab("detail"));$("doaSearch").addEventListener("input",doaRenderDetails);$("doaExcelBtn").addEventListener("click",exportDoaExcel);$("doaPdfBtn").addEventListener("click",printDoaPdf);
+function money(v){
+return dnum(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function sheetByName(wb,name){
+const found=wb.SheetNames.find(n=>n.trim().toLowerCase()===name.trim().toLowerCase());
+return found?wb.Sheets[found]:null;
+}
+function doaRows(wb,sheetName,label){
+const ws=sheetByName(wb,sheetName);
+if(!ws)return[];
+return XLSX.utils.sheet_to_json(ws,{defval:'',raw:false})
+.filter(o=>String(pick(o,['product_sn','Product SN','Serial Number'])).trim())
+.map(o=>({
+group:label,
+date:pick(o,['date_stock']),
+noINV:pick(o,['noINV']),
+serial:String(pick(o,['product_sn','Product SN'])),
+name:pick(o,['ProductStore::product_name','product_name','Product Name']),
+category:pick(o,['ProductStore::product_Category','product_Category','Category']),
+cost:dnum(pick(o,['Cost_beforeVat','Cost Before Vat'])),
+age:pick(o,['age_inStock','ageInStock'])
+}));
+}
+function matrix(wb,name){
+const ws=sheetByName(wb,name);
+return ws?XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true}):[];
+}
 
-async function loadData(){try{const response=await fetch("/api/data");if(!response.ok)throw new Error("โหลดข้อมูลจาก Server ไม่สำเร็จ");const data=await response.json();if(Array.isArray(data.items)){rows=data.items.map(x=>({...x,date:x.date?new Date(x.date):null,ageInStock:x.ageInStock??x.age_inStock??null,ageOfInv:x.ageOfInv??x.age_ofINV??null,product_sn:x.product_sn??x.serial??"",noINV:x.noINV??""}));localStorage.setItem("tradein_rows",JSON.stringify(rows));render();}}catch(error){console.warn(error.message);try{const saved=JSON.parse(localStorage.getItem("tradein_rows")||"[]");rows=saved.map(x=>({...x,date:x.date?new Date(x.date):null}));render();}catch(_){}}}
-const nowForMonth=new Date();$("monthlyReportMonth").value=`${nowForMonth.getFullYear()}-${String(nowForMonth.getMonth()+1).padStart(2,"0")}`;
-loadData();
+function doaImport(file){
+if(!file)return;
+$('doaMessage').textContent='กำลังอ่านไฟล์...';
+file.arrayBuffer().then(buf=>{
+if(!window.XLSX)throw Error('ไม่สามารถโหลด Excel library');
+const wb=XLSX.read(buf,{type:'array',cellDates:true});
+const sm=matrix(wb,'สรุป');
+const dm=matrix(wb,'รายละเอียด');
+if(!sm.length||!dm.length)throw Error('ไม่พบชีต “สรุป” หรือ “รายละเอียด”');
+
+let items=[];
+DOA_SHEETS.forEach(s=>{
+const actual=wb.SheetNames.find(n=>n.trim().toLowerCase()===s.name.toLowerCase());
+if(actual)items=items.concat(doaRows(wb,actual,s.label));
+});
+
+const reportDate=sm[2]?.[1] instanceof Date?
+sm[2][1].toLocaleDateString('th-TH'):String(sm[2]?.[1]||'');
+
+doa={wb,sm,dm,items,fileName:file.name,reportDate};
+$('doaArea').style.display='block';
+$('doaMessage').textContent=`อ่านไฟล์สำเร็จ · ${items.length.toLocaleString()} รายการ`;
+renderDoa();
+showDoaTab('summary');
+}).catch(e=>{
+$('doaMessage').innerHTML=`<span style="color:var(--red)">${esc(e.message)}</span>`;
+});
+}
+
+function renderDoa(){
+if(!doa)return;
+const total=doa.sm.find(r=>String(r[1]||'').trim().toLowerCase()==='total')||
+doa.sm.find(r=>String(r[1]||'').trim().toLowerCase()==='total');
+
+$('doaTotal').textContent=dnum(total?.[5]).toLocaleString('en-US');
+$('doaCost').textContent=money(total?.[6]);
+$('doaName').textContent=doa.fileName;
+
+const srows=doa.sm.slice(4).filter(r=>r[1]!==''&&r[1]!=null);
+$('doaSummary').innerHTML=`
+<div class="doa-title">DEAD ON ARRIVAL (DOA)</div>
+<div class="doa-date">${esc(doa.reportDate)}</div>
+<div class="doa-section">สรุปยอด DOA</div>
+<div class="table-wrap">
+<table class="doa-table">
+<thead><tr><th>รายละเอียด</th><th>ยอดยกมา</th><th>เพิ่มขึ้น</th><th>ลดลง</th><th>คงเหลือ</th><th>TOTAL (Cost)</th></tr></thead>
+<tbody>
+${srows.map(r=>`
+<tr class="${String(r[1]).toLowerCase().includes('total')?'total':''}">
+<td>${esc(r[1])}</td>
+<td class="num">${dnum(r[2]).toLocaleString('en-US')}</td>
+<td class="num">${dnum(r[3]).toLocaleString('en-US')}</td>
+<td class="num">${dnum(r[4]).toLocaleString('en-US')}</td>
+<td class="num">${dnum(r[5]).toLocaleString('en-US')}</td>
+<td class="num">${money(r[6])}</td>
+</tr>`).join('')}
+</tbody></table></div>`;
+
+const dr=doa.dm.slice(4).filter(r=>r[1]!==''&&r[1]!=null);
+$('doaDetail').innerHTML=`
+<div class="doa-title">รายละเอียด DOA</div>
+<div class="doa-date">${esc(doa.reportDate)}</div>
+<div class="doa-section">สรุปตามสถานะสินค้า</div>
+<div class="table-wrap">
+<table class="doa-table">
+<thead><tr>
+<th>รายละเอียด</th><th>หมายเหตุ</th>
+<th>Apple Units</th><th>Apple Cost</th>
+<th>Accy Units</th><th>Accy Cost</th>
+<th>HUAWEI Units</th><th>HUAWEI Cost</th>
+<th>Total Units</th><th>Total Cost</th>
+</tr></thead>
+<tbody>
+${dr.map(r=>`
+<tr class="${String(r[1]).toLowerCase().includes('total')?'total':''}">
+<td>${esc(r[1])}</td><td>${esc(r[2])}</td>
+${[3,4,5,6,7,8,11,12].map(i=>`
+<td class="num">${r[i]===''?'':(i%2===1?dnum(r[i]).toLocaleString('en-US'):money(r[i]))}</td>
+`).join('')}
+</tr>`).join('')}
+</tbody></table></div>`;
+renderDoaItems();
+}
+
+function renderDoaItems(){
+if(!doa)return;
+const q=$('doaSearch').value.toLowerCase();
+const a=doa.items.filter(x=>!q||[x.group,x.noINV,x.serial,x.name,x.category].join(' ').toLowerCase().includes(q));
+$('doaItems').innerHTML=a.length?a.map(x=>`
+<tr>
+<td>${esc(x.group)}</td><td>${esc(x.noINV||'-')}</td>
+<td>${esc(x.serial)}</td><td>${esc(x.name||'-')}</td>
+<td>${esc(x.category||'-')}</td><td class="num">${money(x.cost)}</td>
+<td class="num">${esc(x.age||'-')}</td>
+</tr>`).join(''):'<tr><td colspan="7" class="empty">ไม่พบรายการ</td></tr>';
+}
+
+function showDoaTab(t){
+const s=t==='summary';
+$('doaSummaryView').style.display=s?'block':'none';
+$('doaDetailView').style.display=s?'none':'block';
+$('doaSummaryTab').className=s?'btn tab-active':'btn secondary';
+$('doaDetailTab').className=s?'btn secondary':'btn tab-active';
+}
+
+$('doaFile').addEventListener('change',e=>{
+doaImport(e.target.files[0]);
+e.target.value='';
+});
+$('doaSummaryTab').addEventListener('click',()=>showDoaTab('summary'));
+$('doaDetailTab').addEventListener('click',()=>showDoaTab('detail'));
+$('doaSearch').addEventListener('input',renderDoaItems);
+
+$('doaExcel').addEventListener('click',()=>{
+if(!doa)return alert('กรุณาเลือกไฟล์ DOA ก่อน');
+const wb=XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(doa.sm),'สรุป');
+XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(doa.dm),'รายละเอียด');
+const data=[
+['กลุ่มสินค้า','noINV','product_sn','ชื่อสินค้า','Category','Cost_beforeVat','age_inStock'],
+...doa.items.map(x=>[x.group,x.noINV,x.serial,x.name,x.category,x.cost,x.age])
+];
+XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),'รายการสินค้า');
+XLSX.writeFile(wb,'DOA_Apple_Report.xlsx');
+});
+
+$('doaPdf').addEventListener('click',()=>{
+if(!doa)return alert('กรุณาเลือกไฟล์ DOA ก่อน');
+const a=$('doaSummary').innerHTML;
+const b=$('doaDetail').innerHTML;
+printHtml(`<div class="doa-frame">${a}</div><div class="doa-frame">${b}</div>`,'DOA Apple Report');
+});
+
+loadTrade();
 </script>
 </body>
 </html>
