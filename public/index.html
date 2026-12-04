@@ -200,33 +200,106 @@ $("closeModalBtn").addEventListener("click",()=>$("detailModal").classList.remov
 function downloadSheet(data,sheetName,fileName){if(!window.XLSX){alert("โหลดระบบ Excel ไม่สำเร็จ");return;}const ws=XLSX.utils.json_to_sheet(data);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheetName);XLSX.writeFile(wb,fileName);}
 $("exportPivotBtn").addEventListener("click",()=>{if(!pivotData){alert("ยังไม่มีข้อมูลรายงาน");return;}const out=[];for(const b of pivotData.buckets){out.push({age_inStock:b.label,สาขา:"", "Count of product_sn":b.count});for(const x of b.branches)out.push({age_inStock:"",สาขา:x.branch,"Count of product_sn":x.count});}out.push({age_inStock:"Total",สาขา:"", "Count of product_sn":pivotData.total});downloadSheet(out,"Pivot Report","TradeIn_Age_Pivot.xlsx");});
 
-async function downloadPdfHtml(html,fileName,orientation="portrait"){
-  if(!window.html2pdf){alert("โหลดระบบสร้าง PDF ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง");return;}
+async function downloadPdfHtml(html, fileName, orientation = "portrait") {
+  if (!window.html2pdf) {
+    alert("โหลดระบบสร้าง PDF ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง");
+    return;
+  }
+
   let host;
-  try{
-    const parsed=new DOMParser().parseFromString(html,"text/html");
-    host=document.createElement("div");
-    host.className="pdf-export-host";
-    host.style.cssText="position:fixed;left:-20000px;top:0;width:"+(orientation==="landscape"?"1100px":"760px")+";background:#fff;color:#172033;z-index:-1;";
-    const styles=[...parsed.querySelectorAll("style")].map(x=>x.textContent).join("\\n");
-    const style=document.createElement("style");
-    style.textContent=styles+"\\nhtml,body{margin:0!important;padding:0!important;background:#fff!important}.pdf-export-host{font-family:Tahoma,'Noto Sans Thai',Arial,sans-serif}.pdf-page-break{break-before:page;page-break-before:always}.pdf-export-host table{page-break-inside:auto}.pdf-export-host tr{break-inside:avoid;page-break-inside:avoid}";
+
+  try {
+    const parsed = new DOMParser().parseFromString(html, "text/html");
+
+    host = document.createElement("div");
+    host.className = "pdf-export-host";
+
+    // วางพื้นที่ PDF ไว้ในหน้าจอ เพื่อให้ html2canvas จับภาพได้
+    host.style.cssText =
+      "position:fixed;" +
+      "left:0;" +
+      "top:0;" +
+      "width:" + (orientation === "landscape" ? "1100px" : "760px") + ";" +
+      "min-height:100px;" +
+      "background:#ffffff;" +
+      "color:#172033;" +
+      "z-index:2147483647;" +
+      "pointer-events:none;";
+
+    const styles = [...parsed.querySelectorAll("style")]
+      .map(x => x.textContent)
+      .join("\n");
+
+    const style = document.createElement("style");
+
+    style.textContent =
+      styles +
+      "\nhtml,body{margin:0!important;padding:0!important;background:#fff!important}" +
+      ".pdf-export-host{font-family:Tahoma,'Noto Sans Thai',Arial,sans-serif}" +
+      ".pdf-page-break{break-before:page;page-break-before:always}" +
+      ".pdf-export-host table{page-break-inside:auto}" +
+      ".pdf-export-host tr{break-inside:avoid;page-break-inside:avoid}";
+
     host.appendChild(style);
-    const content=document.createElement("div");
-    content.innerHTML=parsed.body?parsed.body.innerHTML:html;
+
+    const content = document.createElement("div");
+    content.innerHTML = parsed.body ? parsed.body.innerHTML : html;
+
     host.appendChild(content);
     document.body.appendChild(host);
-    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    await html2pdf().set({
-      margin:orientation==="landscape"?[8,8,8,8]:[10,10,10,10],
-      filename:fileName,
-      image:{type:"jpeg",quality:0.98},
-      html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",scrollX:0,scrollY:0},
-      jsPDF:{unit:"mm",format:"a4",orientation},
-      pagebreak:{mode:["css","legacy"],avoid:["tr",".doa-frame"]}
-    }).from(host).save();
-  }catch(error){console.error(error);alert("สร้าง PDF ไม่สำเร็จ: "+(error.message||error));}
-  finally{if(host&&host.parentNode)host.parentNode.removeChild(host);}
+
+    // รอให้เบราว์เซอร์แสดงผลตารางก่อนสร้าง PDF
+    await new Promise(resolve => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(resolve);
+      });
+    });
+
+    await html2pdf()
+      .set({
+        margin: orientation === "landscape"
+          ? [8, 8, 8, 8]
+          : [10, 10, 10, 10],
+
+        filename: fileName,
+
+        image: {
+          type: "jpeg",
+          quality: 0.98
+        },
+
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          scrollX: 0,
+          scrollY: 0,
+          logging: false
+        },
+
+        jsPDF: {
+          unit: "mm",
+          format: "a4",
+          orientation: orientation
+        },
+
+        pagebreak: {
+          mode: ["css", "legacy"],
+          avoid: ["tr", ".doa-frame"]
+        }
+      })
+      .from(host)
+      .save();
+
+  } catch (error) {
+    console.error("PDF Error:", error);
+    alert("สร้าง PDF ไม่สำเร็จ: " + (error.message || error));
+
+  } finally {
+    if (host && host.parentNode) {
+      host.parentNode.removeChild(host);
+    }
+  }
 }
 
 function printPivotReport(){
