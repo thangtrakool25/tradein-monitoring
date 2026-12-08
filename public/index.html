@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="th">
 <head>
@@ -95,10 +95,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
   </section>
 </section>
 
-<section class="page" id="importPage">
-  <section class="panel"><h2>นำเข้าข้อมูล Excel</h2><div class="upload" id="dropZone"><strong>ลากไฟล์ Excel มาวาง หรือเลือกไฟล์</strong><span class="note">รองรับ .xlsx, .xls และ .csv</span><br><br><button class="btn secondary" onclick="document.getElementById('file').click()">เลือกไฟล์</button><input id="file" type="file" accept=".xlsx,.xls,.csv" hidden></div>
-    <div class="note" style="margin-top:12px">คอลัมน์ที่รองรับ: Supplier, noINV, product_sn, age_ofINV, age_inBranch, date_stock และชื่อสาขาจากไฟล์ต้นทาง</div><div id="importMsg"></div>
-  </section>
+
 </section>
 
   <section class="page" id="doaPage">
@@ -189,7 +186,7 @@ function render(){const active=rows.filter(x=>x.state!=="returned");$("total").t
   $("records").innerHTML=shown.length?shown.map(x=>`<tr><td>${esc(x.noINV||x.id||"-")}</td><td>${esc(x.product_sn||"-")}</td><td>${esc(x.branch)} ${x.code?`<span class="note">(${esc(x.code)})</span>`:""}</td><td>${esc(x.supplier)}</td><td>${fmt(x.date)}</td><td>${x.age??"-"}</td><td>${x.sla??"-"}</td><td>${x.over??"-"}</td><td><span class="pill ${x.state==="late"?"late":x.state==="near"?"warn":x.state==="normal"?"ok":""}">${statusLabel(x.state)}</span></td></tr>`).join(""):`<tr><td colspan="9" class="empty">ไม่พบรายการ</td></tr>`;
 }
 
-  async function loadPivot(){const tbody=$("pivotRows");tbody.innerHTML='<tr><td colspan="3" class="empty">กำลังโหลดรายงาน...</td></tr>';try{const response=await fetch("/api/report/pivot");const data=await response.json();if(!response.ok)throw new Error(data.error||"โหลดรายงานไม่สำเร็จ");pivotData=data;$("pivotTotal").textContent=data.total??0;$("pivotUnclassified").textContent=data.unclassified??0;$("pivotImportedAt").textContent=data.importedAt?new Date(data.importedAt).toLocaleString("th-TH"):"-";renderPivot();}catch(error){tbody.innerHTML=`<tr><td colspan="3" class="empty">${esc(error.message)} · กรุณาลองรีเฟรช</td></tr>`;}}
+async function loadPivot(){const tbody=$("pivotRows");tbody.innerHTML='<tr><td colspan="3" class="empty">กำลังโหลดรายงาน...</td></tr>';try{const response=await fetch("/api/report/pivot");const data=await response.json();if(!response.ok)throw new Error(data.error||"โหลดรายงานไม่สำเร็จ");pivotData=data;$("pivotTotal").textContent=data.total??0;$("pivotUnclassified").textContent=data.unclassified??0;$("pivotImportedAt").textContent=data.importedAt?new Date(data.importedAt).toLocaleString("th-TH"):"-";renderPivot();}catch(error){tbody.innerHTML=`<tr><td colspan="3" class="empty">${esc(error.message)} · กรุณาลองรีเฟรช</td></tr>`;}}
 function renderPivot(){if(!pivotData)return;const search=$("pivotSearch").value.trim().toLowerCase();let html="";for(const bucket of pivotData.buckets){const branchRows=bucket.branches.filter(x=>!search||x.branch.toLowerCase().includes(search));if(search&&!branchRows.length)continue;html+=`<tr class="bucket-row"><td>${esc(bucket.label)}</td><td></td><td style="text-align:right">${bucket.count?`<button class="count-link" data-bucket="${esc(bucket.key)}" data-branch="__ALL__">${bucket.count}</button>`:0}</td></tr>`;for(const item of branchRows){html+=`<tr class="branch-row"><td></td><td>${esc(item.branch)}</td><td style="text-align:right"><button class="count-link" data-bucket="${esc(bucket.key)}" data-branch="${esc(item.branch)}">${item.count}</button></td></tr>`;}}
   html+=`<tr class="pivot-total"><td>Total</td><td></td><td style="text-align:right">${pivotData.total??0}</td></tr>`;$("pivotRows").innerHTML=html;$("pivotRows").querySelectorAll(".count-link").forEach(button=>button.addEventListener("click",()=>openDetails(button.dataset.bucket,button.dataset.branch)));}
 
@@ -200,92 +197,87 @@ $("closeModalBtn").addEventListener("click",()=>$("detailModal").classList.remov
 function downloadSheet(data,sheetName,fileName){if(!window.XLSX){alert("โหลดระบบ Excel ไม่สำเร็จ");return;}const ws=XLSX.utils.json_to_sheet(data);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheetName);XLSX.writeFile(wb,fileName);}
 $("exportPivotBtn").addEventListener("click",()=>{if(!pivotData){alert("ยังไม่มีข้อมูลรายงาน");return;}const out=[];for(const b of pivotData.buckets){out.push({age_inStock:b.label,สาขา:"", "Count of product_sn":b.count});for(const x of b.branches)out.push({age_inStock:"",สาขา:x.branch,"Count of product_sn":x.count});}out.push({age_inStock:"Total",สาขา:"", "Count of product_sn":pivotData.total});downloadSheet(out,"Pivot Report","TradeIn_Age_Pivot.xlsx");});
 
+  
 async function downloadPdfHtml(html, fileName, orientation = "portrait") {
   if (!window.html2pdf) {
     alert("โหลดระบบสร้าง PDF ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง");
     return;
   }
 
-  let host;
-
+  let host = null;
   try {
     const parsed = new DOMParser().parseFromString(html, "text/html");
+    const pageWidth = orientation === "landscape" ? 1100 : 760;
 
+    // วางพื้นที่ส่งออกใน DOM จริง ไม่ใช้ position:fixed ที่อาจทำให้จับภาพผิดตำแหน่ง
     host = document.createElement("div");
     host.className = "pdf-export-host";
-
-    // วางพื้นที่ PDF ไว้ในหน้าจอ เพื่อให้ html2canvas จับภาพได้
-    host.style.cssText =
-      "position:fixed;" +
-      "left:0;" +
-      "top:0;" +
-      "width:" + (orientation === "landscape" ? "1100px" : "760px") + ";" +
-      "min-height:100px;" +
-      "background:#ffffff;" +
-      "color:#172033;" +
-      "z-index:2147483647;" +
-      "pointer-events:none;";
+    host.style.cssText = [
+      "position:absolute", "left:0", "top:0",
+      `width:${pageWidth}px`, `min-width:${pageWidth}px`,
+      "height:auto", "min-height:100px", "display:block",
+      "overflow:visible", "visibility:visible", "opacity:1",
+      "background:#ffffff", "color:#172033",
+      "z-index:2147483647", "pointer-events:none"
+    ].join(";");
 
     const styles = [...parsed.querySelectorAll("style")]
-      .map(x => x.textContent)
+      .map(node => node.textContent || "")
       .join("\n");
-
     const style = document.createElement("style");
-
-    style.textContent =
-      styles +
-      "\nhtml,body{margin:0!important;padding:0!important;background:#fff!important}" +
-      ".pdf-export-host{font-family:Tahoma,'Noto Sans Thai',Arial,sans-serif}" +
-      ".pdf-page-break{break-before:page;page-break-before:always}" +
-      ".pdf-export-host table{page-break-inside:auto}" +
-      ".pdf-export-host tr{break-inside:avoid;page-break-inside:avoid}";
-
+    style.textContent = `
+      ${styles}
+      .pdf-export-host, .pdf-export-host * { box-sizing:border-box; }
+      .pdf-export-host { font-family:Tahoma,'Noto Sans Thai',Arial,sans-serif; }
+      .pdf-export-host table { border-collapse:collapse; }
+      .pdf-export-host .pdf-page-break { break-before:page; page-break-before:always; }
+      .pdf-export-host tr { break-inside:avoid; page-break-inside:avoid; }
+      @media screen { .pdf-export-host { background:#fff !important; } }
+    `;
     host.appendChild(style);
 
     const content = document.createElement("div");
+    content.className = "pdf-export-content";
     content.innerHTML = parsed.body ? parsed.body.innerHTML : html;
-
+    content.style.cssText = `width:${pageWidth}px;min-height:100px;background:#fff;color:#172033;`;
     host.appendChild(content);
     document.body.appendChild(host);
 
-    // รอให้เบราว์เซอร์แสดงผลตารางก่อนสร้าง PDF
-    await new Promise(resolve => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(resolve);
-      });
-    });
+    // รอให้เบราว์เซอร์จัดวางตารางและฟอนต์ก่อนสร้าง PDF
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    if (document.fonts && document.fonts.ready) {
+      await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 2500))]);
+    }
+
+    const contentHeight = Math.max(
+      content.scrollHeight,
+      content.offsetHeight,
+      content.getBoundingClientRect().height
+    );
+    if (!contentHeight || contentHeight < 20 || !content.textContent.trim()) {
+      throw new Error("ไม่พบเนื้อหารายงานสำหรับสร้าง PDF กรุณาตรวจสอบข้อมูลก่อนดาวน์โหลด");
+    }
 
     await html2pdf()
       .set({
-        margin: orientation === "landscape"
-          ? [8, 8, 8, 8]
-          : [10, 10, 10, 10],
-
+        margin: orientation === "landscape" ? [8, 8, 8, 8] : [10, 10, 10, 10],
         filename: fileName,
-
-        image: {
-          type: "jpeg",
-          quality: 0.98
-        },
-
+        image: { type: "jpeg", quality: 0.98 },
         html2canvas: {
           scale: 2,
           useCORS: true,
           backgroundColor: "#ffffff",
           scrollX: 0,
           scrollY: 0,
+          windowWidth: pageWidth,
+          width: pageWidth,
+          height: Math.ceil(contentHeight),
           logging: false
         },
-
-        jsPDF: {
-          unit: "mm",
-          format: "a4",
-          orientation: orientation
-        },
-
+        jsPDF: { unit: "mm", format: "a4", orientation },
         pagebreak: {
           mode: ["css", "legacy"],
-          avoid: ["tr", ".doa-frame"]
+          avoid: ["tr", ".frame", ".doa-frame"]
         }
       })
       .from(host)
@@ -294,11 +286,8 @@ async function downloadPdfHtml(html, fileName, orientation = "portrait") {
   } catch (error) {
     console.error("PDF Error:", error);
     alert("สร้าง PDF ไม่สำเร็จ: " + (error.message || error));
-
   } finally {
-    if (host && host.parentNode) {
-      host.parentNode.removeChild(host);
-    }
+    if (host && host.parentNode) host.parentNode.removeChild(host);
   }
 }
 
@@ -338,6 +327,7 @@ $("exportPivotPdfBtn").addEventListener("click",printPivotReport);
 $("exportDetailBtn").addEventListener("click",()=>{if(!rows.length){alert("ยังไม่มีข้อมูล");return;}const out=rows.filter(x=>x.state!=="returned"&&x.product_sn).map(x=>({noINV:x.noINV,product_sn:x.product_sn,สาขา:x.branch,Supplier:x.supplier,age_inStock:x.ageInStock,age_ofINV:x.ageOfInv,age_inBranch:x.age,SLA:x.sla}));downloadSheet(out,"Serial Details","TradeIn_Serial_Details.xlsx");});
 $("exportCurrentDetailBtn").addEventListener("click",()=>{if(!currentDetails.length){alert("ไม่มีรายละเอียดให้ส่งออก");return;}downloadSheet(currentDetails.map(x=>({noINV:x.noINV,product_sn:x.product_sn,สาขา:x.branch,Supplier:x.supplier,age_inStock:x.ageInStock})),"Details","TradeIn_Selected_Details.xlsx");});
 
+  
 async function importFile(file){if(!file)return;$("importMsg").innerHTML='<div class="note">กำลังประมวลผลไฟล์ กรุณารอสักครู่...</div>';try{if(!window.XLSX)throw new Error("ไม่สามารถโหลดระบบอ่าน Excel ได้ กรุณาตรวจสอบอินเทอร์เน็ต");const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});const sheet=wb.Sheets[wb.SheetNames[0]];let data=XLSX.utils.sheet_to_json(sheet,{defval:""});if(!data.length)throw new Error("ไม่พบข้อมูลในชีตแรก");const recognized=data.filter(o=>["KTS","ADD","COMPAsia"].includes(supplier(pick(o,["supplier_name","Supplier","Vendor","ซัพพลายเออร์"]))));if(!recognized.length)throw new Error("ไม่พบข้อมูล Supplier KTS, ADD หรือ COMPAsia ในไฟล์");rows=recognized.map(normalizeRecord);render();localStorage.setItem("tradein_rows",JSON.stringify(rows));
   const missing=rows.filter(x=>!x.sla||x.age==null).length;const missingStockAge=rows.filter(x=>x.ageInStock==null).length;const response=await fetch("/api/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({items:rows})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Server บันทึกข้อมูลไม่สำเร็จ");let message=`<div class="${missing||missingStockAge?"alertbox":"successbox"}">นำเข้าสำเร็จ ${rows.length} รายการ${missing?` · ${missing} รายการต้องตรวจสอบอายุสาขาหรือ Supplier`:""}${missingStockAge?` · ${missingStockAge} รายการไม่มี age_inStock`:""}</div>`;if(result.alertsSent)message+='<div class="successbox">ส่งแจ้งเตือน LINE สำเร็จ '+result.alertCount+' รายการ</div>';else if(result.lineConfigured===false)message+='<div class="note">บันทึกข้อมูลบน Server แล้ว แต่ยังไม่ได้ตั้งค่า LINE Messaging API</div>';else message+='<div class="note">บันทึกข้อมูลบน Server แล้ว ไม่มีรายการที่ต้องแจ้งเตือน</div>';$ ("importMsg").innerHTML=message;await loadPivot();
  }catch(error){$("importMsg").innerHTML=`<div class="alertbox">นำเข้าไม่สำเร็จ: ${esc(error.message)}</div>`;}}
@@ -373,7 +363,7 @@ async function generateMonthlyReport(){
     const sheet=wb.Sheets[wb.SheetNames[0]];const sourceRows=XLSX.utils.sheet_to_json(sheet,{defval:""});
     if(!sourceRows.length)throw new Error("ไม่พบข้อมูลในชีตแรก");
 
-      const hasAge=sourceRows.some(row=>pick(row,["age_inStock","age in Stock","age_in_stock"])!=="");
+    const hasAge=sourceRows.some(row=>pick(row,["age_inStock","age in Stock","age_in_stock"])!=="");
     if(!hasAge)throw new Error("ไม่พบคอลัมน์ age_inStock ในไฟล์ กรุณาตรวจสอบชื่อคอลัมน์");
     const items=sourceRows.map((row,index)=>{
       const branchName=pick(row,["StockBranch::branch_name","Branch Name","branch_name","ชื่อสาขา","สาขา","Branch"]);
@@ -395,6 +385,7 @@ function escapePrint(value){
   return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 }
 
+  
 function printMonthlyReport(){
   if(!activeMonthlyReport){alert("ยังไม่มีข้อมูลรายงาน");return;}
   const report=activeMonthlyReport;
