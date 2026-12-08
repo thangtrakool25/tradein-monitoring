@@ -331,7 +331,36 @@ $("exportCurrentDetailBtn").addEventListener("click",()=>{if(!currentDetails.len
 async function importFile(file){if(!file)return;$("importMsg").innerHTML='<div class="note">กำลังประมวลผลไฟล์ กรุณารอสักครู่...</div>';try{if(!window.XLSX)throw new Error("ไม่สามารถโหลดระบบอ่าน Excel ได้ กรุณาตรวจสอบอินเทอร์เน็ต");const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});const sheet=wb.Sheets[wb.SheetNames[0]];let data=XLSX.utils.sheet_to_json(sheet,{defval:""});if(!data.length)throw new Error("ไม่พบข้อมูลในชีตแรก");const recognized=data.filter(o=>["KTS","ADD","COMPAsia"].includes(supplier(pick(o,["supplier_name","Supplier","Vendor","ซัพพลายเออร์"]))));if(!recognized.length)throw new Error("ไม่พบข้อมูล Supplier KTS, ADD หรือ COMPAsia ในไฟล์");rows=recognized.map(normalizeRecord);render();localStorage.setItem("tradein_rows",JSON.stringify(rows));
   const missing=rows.filter(x=>!x.sla||x.age==null).length;const missingStockAge=rows.filter(x=>x.ageInStock==null).length;const response=await fetch("/api/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({items:rows})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Server บันทึกข้อมูลไม่สำเร็จ");let message=`<div class="${missing||missingStockAge?"alertbox":"successbox"}">นำเข้าสำเร็จ ${rows.length} รายการ${missing?` · ${missing} รายการต้องตรวจสอบอายุสาขาหรือ Supplier`:""}${missingStockAge?` · ${missingStockAge} รายการไม่มี age_inStock`:""}</div>`;if(result.alertsSent)message+='<div class="successbox">ส่งแจ้งเตือน LINE สำเร็จ '+result.alertCount+' รายการ</div>';else if(result.lineConfigured===false)message+='<div class="note">บันทึกข้อมูลบน Server แล้ว แต่ยังไม่ได้ตั้งค่า LINE Messaging API</div>';else message+='<div class="note">บันทึกข้อมูลบน Server แล้ว ไม่มีรายการที่ต้องแจ้งเตือน</div>';$ ("importMsg").innerHTML=message;await loadPivot();
  }catch(error){$("importMsg").innerHTML=`<div class="alertbox">นำเข้าไม่สำเร็จ: ${esc(error.message)}</div>`;}}
-$("file").addEventListener("change",async e=>{await importFile(e.target.files[0]);e.target.value="";});const dropZone=$("dropZone");dropZone.addEventListener("dragover",e=>{e.preventDefault();dropZone.style.background="#eaf0ff";});dropZone.addEventListener("dragleave",()=>dropZone.style.background="#f9fbff");dropZone.addEventListener("drop",async e=>{e.preventDefault();dropZone.style.background="#f9fbff";if(e.dataTransfer.files[0])await importFile(e.dataTransfer.files[0]);});
+
+// ผูก Event ของหน้า Import Excel เฉพาะเมื่อมีองค์ประกอบอยู่จริง
+const excelFileInput = $("file");
+if (excelFileInput) {
+  excelFileInput.addEventListener("change", async e => {
+    await importFile(e.target.files[0]);
+    e.target.value = "";
+  });
+}
+
+const dropZone = $("dropZone");
+if (dropZone) {
+  dropZone.addEventListener("dragover", e => {
+    e.preventDefault();
+    dropZone.style.background = "#eaf0ff";
+  });
+
+  dropZone.addEventListener("dragleave", () => {
+    dropZone.style.background = "#f9fbff";
+  });
+
+  dropZone.addEventListener("drop", async e => {
+    e.preventDefault();
+    dropZone.style.background = "#f9fbff";
+    if (e.dataTransfer.files[0]) {
+      await importFile(e.dataTransfer.files[0]);
+    }
+  });
+}
+const dropZone=$("dropZone");dropZone.addEventListener("dragover",e=>{e.preventDefault();dropZone.style.background="#eaf0ff";});dropZone.addEventListener("dragleave",()=>dropZone.style.background="#f9fbff");dropZone.addEventListener("drop",async e=>{e.preventDefault();dropZone.style.background="#f9fbff";if(e.dataTransfer.files[0])await importFile(e.dataTransfer.files[0]);});
 ["supplierFilter","statusFilter","search"].forEach(id=>$(id).addEventListener("input",render));
 $("exportBtn").onclick=()=>{if(!rows.length){alert("ยังไม่มีข้อมูล");return;}downloadSheet(rows.map(x=>({noINV:x.noINV,product_sn:x.product_sn,Branch:x.branch,"Branch Code":x.code,Supplier:x.supplier,"Trade-In Date":fmt(x.date),age_inStock:x.ageInStock,age_ofINV:x.ageOfInv,age_inBranch:x.age,SLA:x.sla,"Overdue (Days)":x.over,SLA_Status:statusLabel(x.state)})),"Trade-In","TradeIn_Monitoring_Report.xlsx");};
 let activeMonthlyReport=null;
