@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="th">
 <head>
@@ -11,7 +10,7 @@
 :root{--bg:#f4f6fa;--card:#fff;--ink:#172033;--muted:#718096;--line:#e6eaf0;--blue:#3157d5;--red:#d9364f;--amber:#bd7900;--green:#16865b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 Inter,"Noto Sans Thai",system-ui,sans-serif}
 .app{display:grid;grid-template-columns:235px 1fr;min-height:100vh}.side{background:#17233d;color:white;padding:25px 17px}.brand{font-weight:800;font-size:18px;margin:5px 8px 30px}.brand small{display:block;color:#aebbd2;font-size:11px;font-weight:500;letter-spacing:1.4px}
-.nav{display:block;width:100%;;padding:11px 13px;border:0;border-radius:10px;background:transparent;color:#d4dced;text-align:left;font:inherit;margin:5px 0;cursor:pointer}.nav:hover,.nav.active{background:#2d4167;color:white}.side .hint{margin:35px 8px;color:#aebbd2;font-size:12px}
+.nav{display:block;width:100%;padding:11px 13px;border:0;border-radius:10px;background:transparent;color:#d4dced;text-align:left;font:inherit;margin:5px 0;cursor:pointer}.nav:hover,.nav.active{background:#2d4167;color:white}.side .hint{margin:35px 8px;color:#aebbd2;font-size:12px}
 main{padding:28px;max-width:1600px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:23px}.top h1{font-size:25px;margin:0}.sub{color:var(--muted);margin-top:4px}
 .btn{border:0;border-radius:9px;padding:10px 15px;background:var(--blue);color:white;font-weight:650;cursor:pointer}.btn.secondary{background:white;color:var(--ink);border:1px solid var(--line)}.btn:hover{opacity:.85}.btn:disabled{opacity:.45;cursor:not-allowed}
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0}.card,.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:17px;box-shadow:0 2px 8px #17233d08}.metric-label{color:var(--muted);font-size:12px}.metric{font-size:30px;font-weight:800;margin:5px 0}.metric.red{color:var(--red)}.metric.green{color:var(--green)}.metric.amber{color:var(--amber)}
@@ -95,7 +94,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
   </section>
 </section>
 
-
+<section class="page" id="importPage">
+  <section class="panel"><h2>นำเข้าข้อมูล Excel</h2><div class="upload" id="dropZone"><strong>ลากไฟล์ Excel มาวาง หรือเลือกไฟล์</strong><span class="note">รองรับ .xlsx, .xls และ .csv</span><br><br><button class="btn secondary" onclick="document.getElementById('file').click()">เลือกไฟล์</button><input id="file" type="file" accept=".xlsx,.xls,.csv" hidden></div>
+    <div class="note" style="margin-top:12px">คอลัมน์ที่รองรับ: Supplier, noINV, product_sn, age_ofINV, age_inBranch, date_stock และชื่อสาขาจากไฟล์ต้นทาง</div><div id="importMsg"></div>
+  </section>
 </section>
 
   <section class="page" id="doaPage">
@@ -186,7 +188,7 @@ function render(){const active=rows.filter(x=>x.state!=="returned");$("total").t
   $("records").innerHTML=shown.length?shown.map(x=>`<tr><td>${esc(x.noINV||x.id||"-")}</td><td>${esc(x.product_sn||"-")}</td><td>${esc(x.branch)} ${x.code?`<span class="note">(${esc(x.code)})</span>`:""}</td><td>${esc(x.supplier)}</td><td>${fmt(x.date)}</td><td>${x.age??"-"}</td><td>${x.sla??"-"}</td><td>${x.over??"-"}</td><td><span class="pill ${x.state==="late"?"late":x.state==="near"?"warn":x.state==="normal"?"ok":""}">${statusLabel(x.state)}</span></td></tr>`).join(""):`<tr><td colspan="9" class="empty">ไม่พบรายการ</td></tr>`;
 }
 
-async function loadPivot(){const tbody=$("pivotRows");tbody.innerHTML='<tr><td colspan="3" class="empty">กำลังโหลดรายงาน...</td></tr>';try{const response=await fetch("/api/report/pivot");const data=await response.json();if(!response.ok)throw new Error(data.error||"โหลดรายงานไม่สำเร็จ");pivotData=data;$("pivotTotal").textContent=data.total??0;$("pivotUnclassified").textContent=data.unclassified??0;$("pivotImportedAt").textContent=data.importedAt?new Date(data.importedAt).toLocaleString("th-TH"):"-";renderPivot();}catch(error){tbody.innerHTML=`<tr><td colspan="3" class="empty">${esc(error.message)} · กรุณาลองรีเฟรช</td></tr>`;}}
+  async function loadPivot(){const tbody=$("pivotRows");tbody.innerHTML='<tr><td colspan="3" class="empty">กำลังโหลดรายงาน...</td></tr>';try{const response=await fetch("/api/report/pivot");const data=await response.json();if(!response.ok)throw new Error(data.error||"โหลดรายงานไม่สำเร็จ");pivotData=data;$("pivotTotal").textContent=data.total??0;$("pivotUnclassified").textContent=data.unclassified??0;$("pivotImportedAt").textContent=data.importedAt?new Date(data.importedAt).toLocaleString("th-TH"):"-";renderPivot();}catch(error){tbody.innerHTML=`<tr><td colspan="3" class="empty">${esc(error.message)} · กรุณาลองรีเฟรช</td></tr>`;}}
 function renderPivot(){if(!pivotData)return;const search=$("pivotSearch").value.trim().toLowerCase();let html="";for(const bucket of pivotData.buckets){const branchRows=bucket.branches.filter(x=>!search||x.branch.toLowerCase().includes(search));if(search&&!branchRows.length)continue;html+=`<tr class="bucket-row"><td>${esc(bucket.label)}</td><td></td><td style="text-align:right">${bucket.count?`<button class="count-link" data-bucket="${esc(bucket.key)}" data-branch="__ALL__">${bucket.count}</button>`:0}</td></tr>`;for(const item of branchRows){html+=`<tr class="branch-row"><td></td><td>${esc(item.branch)}</td><td style="text-align:right"><button class="count-link" data-bucket="${esc(bucket.key)}" data-branch="${esc(item.branch)}">${item.count}</button></td></tr>`;}}
   html+=`<tr class="pivot-total"><td>Total</td><td></td><td style="text-align:right">${pivotData.total??0}</td></tr>`;$("pivotRows").innerHTML=html;$("pivotRows").querySelectorAll(".count-link").forEach(button=>button.addEventListener("click",()=>openDetails(button.dataset.bucket,button.dataset.branch)));}
 
@@ -197,7 +199,6 @@ $("closeModalBtn").addEventListener("click",()=>$("detailModal").classList.remov
 function downloadSheet(data,sheetName,fileName){if(!window.XLSX){alert("โหลดระบบ Excel ไม่สำเร็จ");return;}const ws=XLSX.utils.json_to_sheet(data);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheetName);XLSX.writeFile(wb,fileName);}
 $("exportPivotBtn").addEventListener("click",()=>{if(!pivotData){alert("ยังไม่มีข้อมูลรายงาน");return;}const out=[];for(const b of pivotData.buckets){out.push({age_inStock:b.label,สาขา:"", "Count of product_sn":b.count});for(const x of b.branches)out.push({age_inStock:"",สาขา:x.branch,"Count of product_sn":x.count});}out.push({age_inStock:"Total",สาขา:"", "Count of product_sn":pivotData.total});downloadSheet(out,"Pivot Report","TradeIn_Age_Pivot.xlsx");});
 
-  
 async function downloadPdfHtml(html, fileName, orientation = "portrait") {
   if (!window.html2pdf) {
     alert("โหลดระบบสร้าง PDF ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง");
@@ -327,40 +328,17 @@ $("exportPivotPdfBtn").addEventListener("click",printPivotReport);
 $("exportDetailBtn").addEventListener("click",()=>{if(!rows.length){alert("ยังไม่มีข้อมูล");return;}const out=rows.filter(x=>x.state!=="returned"&&x.product_sn).map(x=>({noINV:x.noINV,product_sn:x.product_sn,สาขา:x.branch,Supplier:x.supplier,age_inStock:x.ageInStock,age_ofINV:x.ageOfInv,age_inBranch:x.age,SLA:x.sla}));downloadSheet(out,"Serial Details","TradeIn_Serial_Details.xlsx");});
 $("exportCurrentDetailBtn").addEventListener("click",()=>{if(!currentDetails.length){alert("ไม่มีรายละเอียดให้ส่งออก");return;}downloadSheet(currentDetails.map(x=>({noINV:x.noINV,product_sn:x.product_sn,สาขา:x.branch,Supplier:x.supplier,age_inStock:x.ageInStock})),"Details","TradeIn_Selected_Details.xlsx");});
 
-  
 async function importFile(file){if(!file)return;$("importMsg").innerHTML='<div class="note">กำลังประมวลผลไฟล์ กรุณารอสักครู่...</div>';try{if(!window.XLSX)throw new Error("ไม่สามารถโหลดระบบอ่าน Excel ได้ กรุณาตรวจสอบอินเทอร์เน็ต");const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});const sheet=wb.Sheets[wb.SheetNames[0]];let data=XLSX.utils.sheet_to_json(sheet,{defval:""});if(!data.length)throw new Error("ไม่พบข้อมูลในชีตแรก");const recognized=data.filter(o=>["KTS","ADD","COMPAsia"].includes(supplier(pick(o,["supplier_name","Supplier","Vendor","ซัพพลายเออร์"]))));if(!recognized.length)throw new Error("ไม่พบข้อมูล Supplier KTS, ADD หรือ COMPAsia ในไฟล์");rows=recognized.map(normalizeRecord);render();localStorage.setItem("tradein_rows",JSON.stringify(rows));
   const missing=rows.filter(x=>!x.sla||x.age==null).length;const missingStockAge=rows.filter(x=>x.ageInStock==null).length;const response=await fetch("/api/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({items:rows})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Server บันทึกข้อมูลไม่สำเร็จ");let message=`<div class="${missing||missingStockAge?"alertbox":"successbox"}">นำเข้าสำเร็จ ${rows.length} รายการ${missing?` · ${missing} รายการต้องตรวจสอบอายุสาขาหรือ Supplier`:""}${missingStockAge?` · ${missingStockAge} รายการไม่มี age_inStock`:""}</div>`;if(result.alertsSent)message+='<div class="successbox">ส่งแจ้งเตือน LINE สำเร็จ '+result.alertCount+' รายการ</div>';else if(result.lineConfigured===false)message+='<div class="note">บันทึกข้อมูลบน Server แล้ว แต่ยังไม่ได้ตั้งค่า LINE Messaging API</div>';else message+='<div class="note">บันทึกข้อมูลบน Server แล้ว ไม่มีรายการที่ต้องแจ้งเตือน</div>';$ ("importMsg").innerHTML=message;await loadPivot();
  }catch(error){$("importMsg").innerHTML=`<div class="alertbox">นำเข้าไม่สำเร็จ: ${esc(error.message)}</div>`;}}
-
-// ผูก Event ของหน้า Import Excel เฉพาะเมื่อมีองค์ประกอบอยู่จริง
-const excelFileInput = $("file");
-if (excelFileInput) {
-  excelFileInput.addEventListener("change", async e => {
-    await importFile(e.target.files[0]);
-    e.target.value = "";
-  });
+const tradeInFileInput = $("file");
+if (tradeInFileInput) tradeInFileInput.addEventListener("change",async e=>{await importFile(e.target.files[0]);e.target.value="";});
+const dropZone=$("dropZone");
+if(dropZone){
+  dropZone.addEventListener("dragover",e=>{e.preventDefault();dropZone.style.background="#eaf0ff";});
+  dropZone.addEventListener("dragleave",()=>dropZone.style.background="#f9fbff");
+  dropZone.addEventListener("drop",async e=>{e.preventDefault();dropZone.style.background="#f9fbff";if(e.dataTransfer.files[0])await importFile(e.dataTransfer.files[0]);});
 }
-
-const dropZone = $("dropZone");
-if (dropZone) {
-  dropZone.addEventListener("dragover", e => {
-    e.preventDefault();
-    dropZone.style.background = "#eaf0ff";
-  });
-
-  dropZone.addEventListener("dragleave", () => {
-    dropZone.style.background = "#f9fbff";
-  });
-
-  dropZone.addEventListener("drop", async e => {
-    e.preventDefault();
-    dropZone.style.background = "#f9fbff";
-    if (e.dataTransfer.files[0]) {
-      await importFile(e.dataTransfer.files[0]);
-    }
-  });
-}
-const dropZone=$("dropZone");dropZone.addEventListener("dragover",e=>{e.preventDefault();dropZone.style.background="#eaf0ff";});dropZone.addEventListener("dragleave",()=>dropZone.style.background="#f9fbff");dropZone.addEventListener("drop",async e=>{e.preventDefault();dropZone.style.background="#f9fbff";if(e.dataTransfer.files[0])await importFile(e.dataTransfer.files[0]);});
 ["supplierFilter","statusFilter","search"].forEach(id=>$(id).addEventListener("input",render));
 $("exportBtn").onclick=()=>{if(!rows.length){alert("ยังไม่มีข้อมูล");return;}downloadSheet(rows.map(x=>({noINV:x.noINV,product_sn:x.product_sn,Branch:x.branch,"Branch Code":x.code,Supplier:x.supplier,"Trade-In Date":fmt(x.date),age_inStock:x.ageInStock,age_ofINV:x.ageOfInv,age_inBranch:x.age,SLA:x.sla,"Overdue (Days)":x.over,SLA_Status:statusLabel(x.state)})),"Trade-In","TradeIn_Monitoring_Report.xlsx");};
 let activeMonthlyReport=null;
@@ -392,7 +370,7 @@ async function generateMonthlyReport(){
     const sheet=wb.Sheets[wb.SheetNames[0]];const sourceRows=XLSX.utils.sheet_to_json(sheet,{defval:""});
     if(!sourceRows.length)throw new Error("ไม่พบข้อมูลในชีตแรก");
 
-    const hasAge=sourceRows.some(row=>pick(row,["age_inStock","age in Stock","age_in_stock"])!=="");
+      const hasAge=sourceRows.some(row=>pick(row,["age_inStock","age in Stock","age_in_stock"])!=="");
     if(!hasAge)throw new Error("ไม่พบคอลัมน์ age_inStock ในไฟล์ กรุณาตรวจสอบชื่อคอลัมน์");
     const items=sourceRows.map((row,index)=>{
       const branchName=pick(row,["StockBranch::branch_name","Branch Name","branch_name","ชื่อสาขา","สาขา","Branch"]);
@@ -414,7 +392,6 @@ function escapePrint(value){
   return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 }
 
-  
 function printMonthlyReport(){
   if(!activeMonthlyReport){alert("ยังไม่มีข้อมูลรายงาน");return;}
   const report=activeMonthlyReport;
@@ -535,7 +512,24 @@ function printDoaPdf(){
   const stamp=new Date().toISOString().slice(0,10);
   downloadPdfHtml(html,`DOA_Apple_Report_${stamp}.pdf`,"landscape");
 }
-$("doaFile").addEventListener("change",e=>importDoaFile(e.target.files[0]));$("doaSummaryTab").addEventListener("click",()=>showDoaTab("summary"));$("doaDetailTab").addEventListener("click",()=>showDoaTab("detail"));$("doaSearch").addEventListener("input",doaRenderDetails);$("doaExcelBtn").addEventListener("click",exportDoaExcel);$("doaPdfBtn").addEventListener("click",printDoaPdf);
+// ผูกการเลือกไฟล์ DOA แบบแยกอิสระ เพื่อไม่ให้ Event ของหน้าอื่นขัดขวาง
+const doaFileInput = document.getElementById("doaFile");
+if (doaFileInput) {
+  doaFileInput.addEventListener("change", async function (event) {
+    const selectedFile = event.target.files && event.target.files[0];
+    if (!selectedFile) return;
+    const message = document.getElementById("doaUploadMsg");
+    if (message) message.textContent = "เลือกไฟล์แล้ว: " + selectedFile.name + " · กำลังอ่านไฟล์...";
+    await importDoaFile(selectedFile);
+    // อนุญาตให้เลือกไฟล์เดิมซ้ำแล้ว trigger change ได้
+    event.target.value = "";
+  });
+}
+if ($("doaSummaryTab")) $("doaSummaryTab").addEventListener("click",()=>showDoaTab("summary"));
+if ($("doaDetailTab")) $("doaDetailTab").addEventListener("click",()=>showDoaTab("detail"));
+if ($("doaSearch")) $("doaSearch").addEventListener("input",doaRenderDetails);
+if ($("doaExcelBtn")) $("doaExcelBtn").addEventListener("click",exportDoaExcel);
+if ($("doaPdfBtn")) $("doaPdfBtn").addEventListener("click",printDoaPdf);
 
 async function loadData(){try{const response=await fetch("/api/data");if(!response.ok)throw new Error("โหลดข้อมูลจาก Server ไม่สำเร็จ");const data=await response.json();if(Array.isArray(data.items)){rows=data.items.map(x=>({...x,date:x.date?new Date(x.date):null,ageInStock:x.ageInStock??x.age_inStock??null,ageOfInv:x.ageOfInv??x.age_ofINV??null,product_sn:x.product_sn??x.serial??"",noINV:x.noINV??""}));localStorage.setItem("tradein_rows",JSON.stringify(rows));render();}}catch(error){console.warn(error.message);try{const saved=JSON.parse(localStorage.getItem("tradein_rows")||"[]");rows=saved.map(x=>({...x,date:x.date?new Date(x.date):null}));render();}catch(_){}}}
 const nowForMonth=new Date();$("monthlyReportMonth").value=`${nowForMonth.getFullYear()}-${String(nowForMonth.getMonth()+1).padStart(2,"0")}`;
