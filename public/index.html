@@ -103,10 +103,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 
 <section class="page" id="doaPage">
   <section class="panel">
-    <div class="report-head"><div><h2>รายงาน DOA Apple</h2><div class="sub">อัปโหลดไฟล์ DOA แล้วระบบจะอ่านข้อมูลจากชีต Apple main product, Apple Accy และ HUAWEI</div></div></div>
+    <div class="report-head"><div><h2>รายงาน DOA Apple</h2><div class="sub">อัปโหลดไฟล์ DOA แล้วระบบจะอ่านข้อมูลจากชีต Apple main product, Apple Accy, HUAWEI และ Third Party Accy</div></div></div>
     <div class="upload" style="margin:14px 0">
       <strong>เลือกไฟล์รายงาน DOA (Excel)</strong>
-      <span class="note">รองรับ .xlsx และ .xls · อ่านข้อมูลจากชีต Apple main product, Apple Accy และ HUAWEI</span><br><br>
+      <span class="note">รองรับ .xlsx และ .xls · อ่านข้อมูลจากชีต Apple main product, Apple Accy, HUAWEI และ Third Party Accy</span><br><br>
       <button class="btn secondary" onclick="document.getElementById('doaFile').click()">เลือกไฟล์ DOA</button>
       <input id="doaFile" type="file" accept=".xlsx,.xls" hidden>
       <div id="doaUploadMsg" class="note" style="margin-top:10px">ยังไม่ได้อัปโหลดไฟล์</div>
@@ -357,9 +357,20 @@ let doaReport=null;
 const DOA_SHEETS=[
   {name:"Apple main product",label:"Apple main product"},
   {name:"Apple Accy",label:"Apple Accy"},
-  {name:"HUAWEI",label:"HUAWEI"}
+  {name:"HUAWEI",label:"HUAWEI"},
+  {name:"Third Party Accy",label:"Third Party Accy"}
 ];
-const DOA_GROUPS=["Apple main product","Apple Accy","HUAWEI"];
+const DOA_GROUPS=["Apple main product","Apple Accy","HUAWEI","Third Party Accy"];
+const DOA_STATUS_ROWS=[
+  {label:"เครื่องเคลมใช้งานได้",note:"สินค้าใน Defective Goods Report"},
+  {label:"มีตำหนิใช้งานได้",note:""},
+  {label:"ส่งเคลมSupplier, ASP / ระหว่างดำเนินการ",note:"รอรับสินค้าคืนจากSup,ASP / เปลี่ยนเครื่องใหม่ / CN /ไม่รับเคลม"},
+  {label:"อัพเดทประกัน",note:"แจ้งPMเปิดบิล เพื่ออัพเดทประกันในระบบASP"},
+  {label:"อยู่ในระยะประกัน รอดำเนินการ",note:"ประกันในระบบASPเดินแล้ว ตรวจสอบจากWeb"},
+  {label:"รอSupplierเข้ารับ",note:"แจ้งรายการสินค้าเตรียมส่งคืนแล้ว รอเข้ารับ"},
+  {label:"ส่งคืนSupplier / รอCN",note:"Supplierเข้ารับสินค้าแล้ว ติดตามเอกสารCN"},
+  {label:"ชำรุด/ รอทำลาย",note:"สินค้าเก่า, หมดประกัน, ชำรุด ไม่สามารถใช้งานได้"}
+];
 function doaNum(v){if(v===null||v===undefined||v==="")return 0;if(typeof v==="number")return Number.isFinite(v)?v:0;const n=Number(String(v).replace(/,/g,"").replace(/฿/g,"").trim());return Number.isFinite(n)?n:0;}
 function doaMoney(v){return doaNum(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
 function doaKey(v){return String(v??"").replace(/^\uFEFF/,"").replace(/\s+/g," ").trim().toLowerCase();}
@@ -374,11 +385,13 @@ function doaRowsFromSheet(wb,sheetName,label){
     let summaryCategory=label;
     if(label==="Apple main product"){
       const cat=category.toLowerCase();
-      if(/^pencil$/i.test(subcategory)) summaryCategory="Pencil";
-      else if(["airpods","ipad","iphone","mac","watch"].includes(cat)) summaryCategory=categoryOrderSafe(cat);
+      if(/^pencil$/i.test(subcategory))summaryCategory="Pencil";
+      else if(["airpods","ipad","iphone","mac","watch"].includes(cat))summaryCategory=categoryOrderSafe(cat);
       else summaryCategory=category;
     }
-    const status=String(doaGet(o,["status","Status","สถานะ"])).trim()||"ไม่ระบุสถานะ";
+    // ใช้คอลัมน์ "สถานะ" สำหรับจัดกลุ่มรายงาน ไม่ใช้ status ซึ่งเป็นค่า DOA/transfer/Ready
+    let status=String(doaGet(o,["สถานะ"])).trim();
+    if(label==="HUAWEI"&&status==="ไม่รับเคลม")status="ส่งคืนSupplier / รอCN";
     return {group:label,date:doaGet(o,["date_stock"]),noINV:doaGet(o,["noINV","NoINV"]),serial:String(doaGet(o,["product_sn","Product SN","Serial Number"])).trim(),name:doaGet(o,["ProductStore::product_name","product_name","Product Name"]),category,subcategory,cost:doaNum(doaGet(o,["Cost_beforeVat","Cost Before Vat","cost"])),age:doaGet(o,["age_inStock","ageInStock"]),status,summaryCategory};
   });
 }
@@ -388,35 +401,32 @@ function doaDateLabel(items){
   const dates=vals.map(v=>{if(v instanceof Date)return v;if(typeof v==="number")return new Date(Date.UTC(1899,11,30)+v*86400000);const d=new Date(v);return isNaN(d)?null:d;}).filter(Boolean).sort((a,b)=>b-a);
   return dates.length?dates[0].toLocaleDateString("th-TH"):new Date().toLocaleDateString("th-TH");
 }
-function doaAggregate(items,keyFn){
-  const map=new Map();items.forEach(x=>{const key=String(keyFn(x)||"ไม่ระบุ");if(!map.has(key))map.set(key,{label:key,units:0,cost:0,byGroup:{}});const a=map.get(key);a.units++;a.cost+=x.cost;a.byGroup[x.group]??={units:0,cost:0};a.byGroup[x.group].units++;a.byGroup[x.group].cost+=x.cost;});return [...map.values()];
-}
-function doaBuildReport(items,fileName){
+function doaBuildReport(allItems,fileName){
   const categoryOrder=["AirPods","Pencil","iPad","iPhone","Mac","Watch"];
-  // Apple main product: นับเฉพาะ 6 หมวดที่กำหนด โดย Pencil ใช้ SubCategory
-  const main=items.filter(x=>x.group==="Apple main product" && categoryOrder.includes(x.summaryCategory));
-  const mainAgg=categoryOrder.map(label=>{
-    const list=main.filter(x=>x.summaryCategory===label);
-    return {label,units:list.length,cost:list.reduce((sum,x)=>sum+x.cost,0),isSub:true};
-  });
+  const validStatus=new Set(DOA_STATUS_ROWS.map(x=>x.label));
+  // รายงานยึดเฉพาะแถวที่มีสถานะตรงกับรายการในแบบฟอร์มตัวอย่าง
+  const items=allItems.filter(x=>validStatus.has(x.status));
+  const main=items.filter(x=>x.group==="Apple main product"&&categoryOrder.includes(x.summaryCategory));
+  const mainAgg=categoryOrder.map(label=>{const a=main.filter(x=>x.summaryCategory===label);return {label,units:a.length,cost:a.reduce((sum,x)=>sum+x.cost,0),isSub:true};});
   const accy=items.filter(x=>x.group==="Apple Accy");
   const huawei=items.filter(x=>x.group==="HUAWEI");
-  const mainUnits=mainAgg.reduce((sum,x)=>sum+x.units,0);
-  const mainCost=mainAgg.reduce((sum,x)=>sum+x.cost,0);
   const summaryRows=[
-    {label:"Apple main product",units:mainUnits,cost:mainCost,isGroup:true},
+    {label:"Apple main product",units:mainAgg.reduce((s,x)=>s+x.units,0),cost:mainAgg.reduce((s,x)=>s+x.cost,0),isGroup:true},
     ...mainAgg,
-    {label:"Apple Accy",units:accy.length,cost:accy.reduce((sum,x)=>sum+x.cost,0),isGroup:true},
-    {label:"HUAWEI",units:huawei.length,cost:huawei.reduce((sum,x)=>sum+x.cost,0),isGroup:true}
+    {label:"Apple Accy",units:accy.length,cost:accy.reduce((s,x)=>s+x.cost,0),isGroup:true},
+    {label:"HUAWEI",units:huawei.length,cost:huawei.reduce((s,x)=>s+x.cost,0),isGroup:true}
   ];
-  summaryRows.push({label:"TOTAL",units:mainUnits+accy.length+huawei.length,cost:mainCost+accy.reduce((sum,x)=>sum+x.cost,0)+huawei.reduce((sum,x)=>sum+x.cost,0),isTotal:true});
-  const included=[...main,...accy,...huawei];
-  const statuses=doaAggregate(included,x=>x.status).sort((a,b)=>a.label.localeCompare(b.label,"th"));
-  const detailRows=statuses.map(a=>({label:a.label,note:"",byGroup:Object.fromEntries(DOA_GROUPS.map(g=>[g,a.byGroup[g]||{units:0,cost:0}])),units:a.units,cost:a.cost}));
-  const totals={label:"TOTAL",note:"",byGroup:{},units:included.length,cost:included.reduce((sum,x)=>sum+x.cost,0),isTotal:true};
-  DOA_GROUPS.forEach(g=>{const list=included.filter(x=>x.group===g);totals.byGroup[g]={units:list.length,cost:list.reduce((sum,x)=>sum+x.cost,0)};});
+  summaryRows.push({label:"ToTal",units:summaryRows.filter(x=>x.isGroup&&x.label!=="Apple main product").reduce((s,x)=>s+x.units,0)+mainAgg.reduce((s,x)=>s+x.units,0),cost:mainAgg.reduce((s,x)=>s+x.cost,0)+accy.reduce((s,x)=>s+x.cost,0)+huawei.reduce((s,x)=>s+x.cost,0),isTotal:true});
+  const detailRows=DOA_STATUS_ROWS.map(st=>{
+    const byGroup={};DOA_GROUPS.forEach(g=>{const a=items.filter(x=>x.group===g&&x.status===st.label);byGroup[g]={units:a.length,cost:a.reduce((s,x)=>s+x.cost,0)};});
+    const units=DOA_GROUPS.reduce((s,g)=>s+byGroup[g].units,0),cost=DOA_GROUPS.reduce((s,g)=>s+byGroup[g].cost,0);
+    return {label:st.label,note:st.note,byGroup,units,cost};
+  });
+  const totals={label:"ToTal",note:"",byGroup:{},units:items.length,cost:items.reduce((s,x)=>s+x.cost,0),isTotal:true};
+  DOA_GROUPS.forEach(g=>{const a=items.filter(x=>x.group===g);totals.byGroup[g]={units:a.length,cost:a.reduce((s,x)=>s+x.cost,0)};});
   detailRows.push(totals);
-  return {items:included,summaryRows,detailRows,fileName,reportDate:doaDateLabel(included),createdAt:new Date()};
+  const unmatchedThirdParty=allItems.filter(x=>x.group==="Third Party Accy"&&!validStatus.has(x.status)).length;
+  return {items,allItems,summaryRows,detailRows,fileName,reportDate:doaDateLabel(items),unmatchedThirdParty,createdAt:new Date()};
 }
 function doaRender(){
   if(!doaReport)return;
@@ -424,16 +434,16 @@ function doaRender(){
   $("doaTotal").textContent=items.length.toLocaleString("en-US");
   $("doaCost").textContent=doaMoney(items.reduce((s,x)=>s+x.cost,0));
   $("doaFileName").textContent=doaReport.fileName;
-  const summaryHtml=`<div class="doa-title">DEAD ON ARRIVAL (DOA)</div><div class="doa-date">${esc(doaReport.reportDate)} · ${esc(doaReport.fileName)}</div><div class="doa-section-title">สรุปยอด DOA ตามกลุ่มสินค้า</div><div class="table-wrap"><table class="doa-table"><thead><tr><th>รายละเอียด</th><th>ยอดยกมา</th><th>เพิ่มขึ้น</th><th>ลดลง</th><th>คงเหลือ (Units)</th><th>TOTAL (Cost_beforeVat)</th></tr></thead><tbody>${doaReport.summaryRows.map(r=>`<tr class="${r.isTotal?'total':''}" style="${r.isSub?'background:#fbfcfe':''}"><td>${r.isSub?'　↳ ':''}${esc(r.label)}</td><td class="num">-</td><td class="num">-</td><td class="num">-</td><td class="num">${r.units.toLocaleString("en-US")}</td><td class="num">${doaMoney(r.cost)}</td></tr>`).join("")}</tbody></table></div><div class="note">หมายเหตุ: คงเหลือคำนวณจากผลรวมของ AirPods, Pencil, iPad, iPhone, Mac และ Watch สำหรับ Apple main product ส่วน Apple Accy และ HUAWEI คำนวณแยกกัน · ยอดยกมา/เพิ่มขึ้น/ลดลงไม่มีข้อมูลในไฟล์ต้นทาง</div>`;
+  const summaryHtml=`<div class="doa-title">DEAD ON ARRIVAL (DOA)</div><div class="doa-date">Nov-26</div><div class="table-wrap"><table class="doa-table"><thead><tr><th>รายละเอียด</th><th>ยอดยกมา</th><th>เพิ่มขึ้น</th><th>ลดลง</th><th>คงเหลือ</th><th>TOTAL (Cost)</th></tr></thead><tbody>${doaReport.summaryRows.map(r=>`<tr class="${r.isTotal?'total':''}" style="${r.isGroup&&!r.isTotal?'background:#d9e7f8':''}${r.isSub?'color:#444':''}"><td>${r.isSub?'　　':''}${esc(r.label)}</td><td class="num">-</td><td class="num">-</td><td class="num">-</td><td class="num">${r.units.toLocaleString("en-US")}</td><td class="num">${doaMoney(r.cost)}</td></tr>`).join("")}</tbody></table></div><div class="note">หมายเหตุ: ไฟล์ต้นทางไม่มีคอลัมน์ยอดยกมา / เพิ่มขึ้น / ลดลง จึงแสดงเป็น “-” · ใช้เฉพาะแถวที่มีค่าในคอลัมน์ “สถานะ” ตรงกับรายการรายงาน</div>`;
   $("doaSummaryFrame").innerHTML=summaryHtml;
-  const detailHtml=`<div class="doa-title">รายละเอียด DOA</div><div class="doa-date">${esc(doaReport.reportDate)} · ${esc(doaReport.fileName)}</div><div class="doa-section-title">สรุปตามสถานะสินค้า</div><div class="table-wrap"><table class="doa-table"><thead><tr><th rowspan="2">สถานะ</th><th rowspan="2">หมายเหตุ</th><th colspan="2">Apple main product</th><th colspan="2">Apple Accy</th><th colspan="2">HUAWEI</th><th colspan="2">TOTAL</th></tr><tr><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th></tr></thead><tbody>${doaReport.detailRows.map(r=>`<tr class="${r.isTotal?'total':''}"><td>${esc(r.label)}</td><td>${esc(r.note||'')}</td>${DOA_GROUPS.map(g=>`<td class="num">${r.byGroup[g].units.toLocaleString("en-US")}</td><td class="num">${doaMoney(r.byGroup[g].cost)}</td>`).join("")}<td class="num">${r.units.toLocaleString("en-US")}</td><td class="num">${doaMoney(r.cost)}</td></tr>`).join("")}</tbody></table></div><div class="note">หมายเหตุ: จัดกลุ่มตามคอลัมน์ status จากชีตต้นทางทั้ง 3 ชีต</div>`;
+  const detailHtml=`<div class="doa-title">รายละเอียด DOA</div><div class="doa-date">${esc(doaReport.reportDate)} · ${esc(doaReport.fileName)}</div><div class="table-wrap"><table class="doa-table"><thead><tr><th rowspan="2" style="background:#f5c6ad">รายละเอียด</th><th rowspan="2" style="background:#f5c6ad">หมายเหตุ</th><th colspan="2" style="background:#b8e4a9">Apple main product</th><th colspan="2" style="background:#8ed8f0">Apple Accy</th><th colspan="2" style="background:#dfa0dc">HUAWEI</th><th colspan="2" style="background:#a9c9e8">Third Party Accy</th><th colspan="2" style="background:#f5c6ad">TOTAL</th></tr><tr><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th></tr></thead><tbody>${doaReport.detailRows.map(r=>`<tr class="${r.isTotal?'total':''}"><td>${esc(r.label)}</td><td>${esc(r.note||"")}</td>${DOA_GROUPS.map(g=>`<td class="num">${r.byGroup[g].units.toLocaleString("en-US")}</td><td class="num">${r.byGroup[g].cost?doaMoney(r.byGroup[g].cost):"-"}</td>`).join("")}<td class="num">${r.units.toLocaleString("en-US")}</td><td class="num">${r.cost?doaMoney(r.cost):"-"}</td></tr>`).join("")}</tbody></table></div><div class="note">หมายเหตุ: Third Party Accy อ่านจากชีตต้นทางแล้ว แต่ไม่พบค่าในคอลัมน์ “สถานะ” ที่ตรงกับรายการสถานะในแบบรายงานจำนวน ${doaReport.unmatchedThirdParty.toLocaleString("en-US")} รายการ จึงไม่รวมเข้ายอด DOA</div>`;
   $("doaDetailFrame").innerHTML=detailHtml;
   doaRenderDetails();
 }
 function doaRenderDetails(){if(!doaReport)return;const q=($("doaSearch").value||"").trim().toLowerCase();const shown=doaReport.items.filter(x=>!q||[x.group,x.noINV,x.serial,x.name,x.category,x.subcategory,x.status].join(" ").toLowerCase().includes(q));$("doaDetailRows").innerHTML=shown.length?shown.map(x=>`<tr><td>${esc(x.group)}</td><td>${esc(x.noINV||"-")}</td><td>${esc(x.serial)}</td><td>${esc(x.name||"-")}</td><td>${esc(x.category||"-")}</td><td class="num">${doaMoney(x.cost)}</td><td class="num">${esc(x.age||"-")}</td><td>${esc(x.status)}</td></tr>`).join(""):`<tr><td colspan="8" class="empty">ไม่พบรายการ</td></tr>`;}
-async function importDoaFile(file){if(!file)return;$("doaUploadMsg").textContent="กำลังอ่านไฟล์...";try{if(!window.XLSX)throw new Error("โหลดระบบอ่าน Excel ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต");const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});let items=[];const missing=[];DOA_SHEETS.forEach(s=>{const actual=wb.SheetNames.find(n=>doaKey(n)===doaKey(s.name));if(!actual){missing.push(s.name);return;}items=items.concat(doaRowsFromSheet(wb,s.name,s.label));});if(missing.length)throw new Error("ไม่พบชีตต้นทาง: "+missing.join(", "));if(!items.length)throw new Error("ไม่พบ product_sn ในชีต Apple main product, Apple Accy หรือ HUAWEI");doaReport=doaBuildReport(items,file.name);$("doaReportArea").style.display="block";$("doaUploadMsg").innerHTML=`<span style="color:var(--green);font-weight:700">อ่านไฟล์สำเร็จ</span> · อ่านข้อมูล ${items.length.toLocaleString("en-US")} รายการ จาก 3 ชีตต้นทาง`;doaRender();showDoaTab("summary");}catch(e){$("doaUploadMsg").innerHTML=`<span style="color:var(--red)">${esc(e.message)}</span>`;}}
+async function importDoaFile(file){if(!file)return;$("doaUploadMsg").textContent="กำลังอ่านไฟล์...";try{if(!window.XLSX)throw new Error("โหลดระบบอ่าน Excel ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต");const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});let items=[];const missing=[];DOA_SHEETS.forEach(s=>{const actual=wb.SheetNames.find(n=>doaKey(n)===doaKey(s.name));if(!actual){missing.push(s.name);return;}items=items.concat(doaRowsFromSheet(wb,s.name,s.label));});if(missing.length)throw new Error("ไม่พบชีตต้นทาง: "+missing.join(", "));if(!items.length)throw new Error("ไม่พบ product_sn ใน 4 ชีตต้นทาง");doaReport=doaBuildReport(items,file.name);$("doaReportArea").style.display="block";$("doaUploadMsg").innerHTML=`<span style="color:var(--green);font-weight:700">อ่านไฟล์สำเร็จ</span> · อ่านข้อมูล ${items.length.toLocaleString("en-US")} รายการ จาก 4 ชีตต้นทาง · นำมาสรุป ${doaReport.items.length.toLocaleString("en-US")} รายการ`;doaRender();showDoaTab("summary");}catch(e){$("doaUploadMsg").innerHTML=`<span style="color:var(--red)">${esc(e.message)}</span>`;}}
 function showDoaTab(tab){const summary=tab==="summary";$("doaSummaryView").style.display=summary?"block":"none";$("doaDetailView").style.display=summary?"none":"block";$("doaSummaryTab").className=summary?"btn":"btn secondary";$("doaDetailTab").className=summary?"btn secondary":"btn";}
-function exportDoaExcel(){if(!doaReport){alert("กรุณาอัปโหลดไฟล์ DOA ก่อน");return;}const wb=XLSX.utils.book_new();const sum=[ ["DEAD ON ARRIVAL (DOA)"],[doaReport.reportDate],["รายละเอียด","ยอดยกมา","เพิ่มขึ้น","ลดลง","คงเหลือ (Units)","TOTAL (Cost_beforeVat)"],...doaReport.summaryRows.map(r=>[r.label,"-","-","-",r.units,r.cost]) ];XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(sum),"สรุป");const det=[["รายละเอียด","หมายเหตุ","Apple main product Units","Apple main product Cost_beforeVat","Apple Accy Units","Apple Accy Cost_beforeVat","HUAWEI Units","HUAWEI Cost_beforeVat","TOTAL Units","TOTAL Cost_beforeVat"],...doaReport.detailRows.map(r=>[r.label,r.note,...DOA_GROUPS.flatMap(g=>[r.byGroup[g].units,r.byGroup[g].cost]),r.units,r.cost])];XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),"รายละเอียด");const data=[["กลุ่มสินค้า","date_stock","noINV","product_sn","ชื่อสินค้า","Category","SubCategory","Cost_beforeVat","age_inStock","status"],...doaReport.items.map(x=>[x.group,x.date,x.noINV,x.serial,x.name,x.category,x.subcategory,x.cost,x.age,x.status])];XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),"รายการสินค้า");XLSX.writeFile(wb,`DOA_Apple_Report_${new Date().toISOString().slice(0,10)}.xlsx`);}
+function exportDoaExcel(){if(!doaReport){alert("กรุณาอัปโหลดไฟล์ DOA ก่อน");return;}const wb=XLSX.utils.book_new();const sum=[ ["DEAD ON ARRIVAL (DOA)"],[doaReport.reportDate],["รายละเอียด","ยอดยกมา","เพิ่มขึ้น","ลดลง","คงเหลือ (Units)","TOTAL (Cost_beforeVat)"],...doaReport.summaryRows.map(r=>[r.label,"-","-","-",r.units,r.cost]) ];XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(sum),"สรุป");const det=[["รายละเอียด","หมายเหตุ","Apple main product Units","Apple main product Cost_beforeVat","Apple Accy Units","Apple Accy Cost_beforeVat","HUAWEI Units","HUAWEI Cost_beforeVat","Third Party Accy Units","Third Party Accy Cost_beforeVat","TOTAL Units","TOTAL Cost_beforeVat"],...doaReport.detailRows.map(r=>[r.label,r.note,...DOA_GROUPS.flatMap(g=>[r.byGroup[g].units,r.byGroup[g].cost]),r.units,r.cost])];XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),"รายละเอียด");const data=[["กลุ่มสินค้า","date_stock","noINV","product_sn","ชื่อสินค้า","Category","SubCategory","Cost_beforeVat","age_inStock","status"],...doaReport.allItems.map(x=>[x.group,x.date,x.noINV,x.serial,x.name,x.category,x.subcategory,x.cost,x.age,x.status])];XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),"รายการสินค้า");XLSX.writeFile(wb,`DOA_Apple_Report_${new Date().toISOString().slice(0,10)}.xlsx`);}
 async function saveDoaPdf(){
   if(!doaReport){alert("กรุณาอัปโหลดไฟล์ DOA ก่อน");return;}
   if(!window.html2pdf){alert("โหลดระบบสร้าง PDF ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");return;}
@@ -441,7 +451,7 @@ async function saveDoaPdf(){
   const detail=doaReport.detailRows.map(r=>`<tr class="${r.isTotal?'total':''}"><td>${escapePrint(r.label)}</td><td>${escapePrint(r.note||"")}</td>${DOA_GROUPS.map(g=>`<td class="num">${r.byGroup[g].units.toLocaleString("en-US")}</td><td class="num">${doaMoney(r.byGroup[g].cost)}</td>`).join("")}<td class="num">${r.units.toLocaleString("en-US")}</td><td class="num">${doaMoney(r.cost)}</td></tr>`).join("");
   const holder=document.createElement("div");
   holder.style.cssText="position:fixed;left:-12000px;top:0;width:1120px;background:#fff;z-index:-1";
-  holder.innerHTML=`<div style="font-family:Tahoma,'Noto Sans Thai',Arial,sans-serif;color:#172033;background:#fff;padding:28px;width:1120px;box-sizing:border-box"><div style="border:1.5px solid #26364f;padding:16px;margin-bottom:18px;page-break-inside:avoid"><h1 style="text-align:center;font-size:22px;margin:0 0 5px">DEAD ON ARRIVAL (DOA)</h1><div style="text-align:center;color:#64748b;margin-bottom:16px">${escapePrint(doaReport.reportDate)} · ${escapePrint(doaReport.fileName)}</div><h2 style="font-size:16px;border-bottom:2px solid #26364f;padding-bottom:6px">สรุป</h2><table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr><th>รายละเอียด</th><th>ยอดยกมา</th><th>เพิ่มขึ้น</th><th>ลดลง</th><th>คงเหลือ (Units)</th><th>TOTAL (Cost_beforeVat)</th></tr></thead><tbody>${summary}</tbody></table><div style="font-size:10px;color:#64748b;margin-top:8px">ยอดยกมา / เพิ่มขึ้น / ลดลง ไม่ปรากฏในชีตต้นทาง จึงแสดงเป็น “-” · คงเหลือ Apple main product รวม 6 หมวด และ Apple Accy / HUAWEI คำนวณแยกกัน</div></div><div style="border:1.5px solid #26364f;padding:16px;page-break-inside:avoid"><h1 style="text-align:center;font-size:20px;margin:0 0 14px">รายละเอียด DOA</h1><table style="width:100%;border-collapse:collapse;font-size:10px"><thead><tr><th rowspan="2">สถานะ</th><th rowspan="2">หมายเหตุ</th><th colspan="2">Apple main product</th><th colspan="2">Apple Accy</th><th colspan="2">HUAWEI</th><th colspan="2">TOTAL</th></tr><tr><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th></tr></thead><tbody>${detail}</tbody></table><div style="font-size:10px;color:#64748b;margin-top:8px">จัดกลุ่มตามคอลัมน์ status จากชีตต้นทางทั้ง 3 ชีต</div></div></div>`;
+  holder.innerHTML=`<div style="font-family:Tahoma,'Noto Sans Thai',Arial,sans-serif;color:#172033;background:#fff;padding:28px;width:1120px;box-sizing:border-box"><div style="border:1.5px solid #26364f;padding:16px;margin-bottom:18px;page-break-inside:avoid"><h1 style="text-align:center;font-size:22px;margin:0 0 5px">DEAD ON ARRIVAL (DOA)</h1><div style="text-align:center;color:#64748b;margin-bottom:16px">${escapePrint(doaReport.reportDate)} · ${escapePrint(doaReport.fileName)}</div><h2 style="font-size:16px;border-bottom:2px solid #26364f;padding-bottom:6px">สรุป</h2><table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr><th>รายละเอียด</th><th>ยอดยกมา</th><th>เพิ่มขึ้น</th><th>ลดลง</th><th>คงเหลือ (Units)</th><th>TOTAL (Cost_beforeVat)</th></tr></thead><tbody>${summary}</tbody></table><div style="font-size:10px;color:#64748b;margin-top:8px">ยอดยกมา / เพิ่มขึ้น / ลดลง ไม่ปรากฏในชีตต้นทาง จึงแสดงเป็น “-” · คงเหลือ Apple main product รวม 6 หมวด และ Apple Accy / HUAWEI คำนวณแยกกัน</div></div><div style="border:1.5px solid #26364f;padding:16px;page-break-inside:avoid"><h1 style="text-align:center;font-size:20px;margin:0 0 14px">รายละเอียด DOA</h1><table style="width:100%;border-collapse:collapse;font-size:10px"><thead><tr><th rowspan="2">สถานะ</th><th rowspan="2">หมายเหตุ</th><th colspan="2">Apple main product</th><th colspan="2">Apple Accy</th><th colspan="2">HUAWEI</th><th colspan="2">Third Party Accy</th><th colspan="2">TOTAL</th></tr><tr><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th><th>Units</th><th>Cost_beforeVat</th></tr></thead><tbody>${detail}</tbody></table><div style="font-size:10px;color:#64748b;margin-top:8px">จัดกลุ่มตามคอลัมน์ “สถานะ” จากชีตต้นทางทั้ง 4 ชีต · Third Party Accy ไม่มีรายการที่ตรงกับสถานะในแบบรายงาน</div></div></div>`;
   const style=document.createElement("style");style.textContent="#doaPdfCapture table th,#doaPdfCapture table td{border:1px solid #303b4d;padding:7px;text-align:center}#doaPdfCapture table th{background:#e9eef5;font-weight:bold}#doaPdfCapture table td:first-child{text-align:left}#doaPdfCapture .num{text-align:right;white-space:nowrap}#doaPdfCapture tr.total td{background:#f6c7ad;font-weight:bold}";
   holder.id="doaPdfCapture";holder.prepend(style);document.body.appendChild(holder);
   try{
