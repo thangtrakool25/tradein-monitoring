@@ -103,7 +103,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 
 <section class="page" id="doaPage">
   <section class="panel">
-    <div class="report-head"><div><h2>รายงาน DOA Apple</h2><div class="sub">อัปโหลดไฟล์ข้อมูลสินค้า ระบบสร้างหน้าสรุปและรายละเอียดให้อัตโนมัติ พร้อมจำข้อมูลเดือนก่อนเพื่อเปรียบเทียบ Serial Number</div></div></div>
+    <div class="report-head"><div><h2>รายงาน DOA Apple</h2><div class="sub">อัปโหลดไฟล์ข้อมูลสินค้า ระบบสร้างหน้าสรุปและรายละเอียดให้อัตโนมัติ พร้อมจำยอดคงเหลือเดือนก่อนเพื่อคำนวณยอดยกมา เพิ่มขึ้น และลดลง</div></div></div>
     <div class="upload" style="margin:14px 0">
       <strong>เลือกไฟล์รายงาน DOA (Excel)</strong>
       <span class="note">รองรับ .xlsx และ .xls · ใช้ชีตสินค้า Apple main product, Apple Accy, HUAWEI และ Third Party Accy (ไม่ต้องมีชีตสรุป/รายละเอียด)</span><br><br>
@@ -402,11 +402,42 @@ function doaPrevMonth(month){const [y,m]=month.split("-").map(Number);const d=ne
 function doaIsActive(item){const code=String(item.statusCode||"").trim().toLowerCase();if(code)return code==="doa"||code==="ready";return !!String(item.status||"").trim();}
 function doaCategory(item){const s=`${item.subcategory||""} ${item.category||""} ${item.name||""}`.toLowerCase();if(s.includes("airpods"))return "AirPods";if(s.includes("pencil"))return "Pencil";if(s.includes("ipad"))return "iPad";if(s.includes("iphone"))return "iPhone";if(s.includes("mac"))return "Mac";if(s.includes("watch"))return "Watch";return "อื่น ๆ";}
 function doaSummaryRows(current,previous,hasPrevious){
-  const summaryGroups=[{group:"Apple main product",label:"Apple main product",sub:true},{group:"Apple Accy",label:"Apple Accy"},{group:"HUAWEI",label:"HUAWEI"}];
+  // คำนวณจาก "จำนวนยอดรวม" ของแต่ละกลุ่ม ไม่เปรียบเทียบ SN รายตัว
+  // หากไม่มี snapshot เดือนก่อน ให้ถือว่ายอดยกมา = 0
+  const summaryGroups=[
+    {group:"Apple main product",label:"Apple main product",sub:true},
+    {group:"Apple Accy",label:"Apple Accy"},
+    {group:"HUAWEI",label:"HUAWEI"}
+  ];
   const rows=[];
-  const make=(label,now,old)=>{const n=new Set(now.map(x=>x.serial)),p=new Set(old.map(x=>x.serial));return {label,opening:hasPrevious?p.size:null,increase:hasPrevious?[...n].filter(x=>!p.has(x)).length:null,decrease:hasPrevious?[...p].filter(x=>!n.has(x)).length:null,remaining:n.size,cost:now.filter(x=>n.has(x.serial)).reduce((a,x)=>a+doaNum(x.cost),0)};};
-  for(const g of summaryGroups){const now=current.filter(x=>x.group===g.group&&doaIsActive(x)),old=previous.filter(x=>x.group===g.group&&doaIsActive(x));rows.push(make(g.label,now,old));if(g.sub){for(const cat of ["AirPods","Pencil","iPad","iPhone","Mac","Watch"]){rows.push(make(cat,now.filter(x=>doaCategory(x)===cat),old.filter(x=>doaCategory(x)===cat)));}}}
-  const allNow=current.filter(x=>["Apple main product","Apple Accy","HUAWEI"].includes(x.group)&&doaIsActive(x));const allOld=previous.filter(x=>["Apple main product","Apple Accy","HUAWEI"].includes(x.group)&&doaIsActive(x));rows.push(make("ToTal",allNow,allOld));
+  const make=(label,now,old)=>{
+    const currentCount=now.length;
+    const previousCount=old.length;
+    const opening=previousCount;
+    const increase=Math.max(currentCount-previousCount,0);
+    const decrease=Math.max(previousCount-currentCount,0);
+    const remaining=opening+increase-decrease;
+    const cost=now.reduce((sum,item)=>sum+doaNum(item.cost),0);
+    return {label,opening,increase,decrease,remaining,cost,currentCount,hasPrevious};
+  };
+  for(const g of summaryGroups){
+    const now=current.filter(x=>x.group===g.group&&doaIsActive(x));
+    const old=previous.filter(x=>x.group===g.group);
+    rows.push(make(g.label,now,old));
+    if(g.sub){
+      for(const cat of ["AirPods","Pencil","iPad","iPhone","Mac","Watch"]){
+        rows.push(make(
+          cat,
+          now.filter(x=>doaCategory(x)===cat),
+          old.filter(x=>String(x.category||"").trim()===cat)
+        ));
+      }
+    }
+  }
+  const groups=["Apple main product","Apple Accy","HUAWEI"];
+  const allNow=current.filter(x=>groups.includes(x.group)&&doaIsActive(x));
+  const allOld=previous.filter(x=>groups.includes(x.group));
+  rows.push(make("ToTal",allNow,allOld));
   return rows;
 }
 function doaStatusKey(status){const s=String(status||"").trim();if(!s)return "";if(s==="ไม่รับเคลม")return "ส่งคืนSupplier / รอCN";if(s==="รอทำคืน Supplier")return "รอSupplierเข้ารับ";if(["SIM-DOA-ทำลาย","ทำลาย"].includes(s))return "ชำรุด/ รอทำลาย";return DOA_STATUS_ROWS.find(x=>x.label===s)?.label||"";}
@@ -424,7 +455,9 @@ function doaRender(){
   const total=summary.find(r=>r.label==="ToTal")||{remaining:0,cost:0};
   $("doaTotal").textContent=total.remaining.toLocaleString("en-US");$("doaCost").textContent=doaMoney(total.cost);$("doaFileName").textContent=doaReport.fileName;
   $("doaSavedMonth").textContent=doaReport.month;
-  const note=doaReport.hasPrevious?`เปรียบเทียบกับข้อมูลเดือน ${doaReport.previousMonth} แล้ว`:`ยังไม่มีข้อมูลเดือนก่อน · เดือนนี้จะถูกบันทึกเป็นฐานเริ่มต้น`;
+  const note=doaReport.hasPrevious
+    ? `ยอดยกมาดึงจากยอดคงเหลือเดือน ${doaReport.previousMonth} · เพิ่มขึ้น/ลดลงคำนวณจากผลต่างของยอดรวมแต่ละกลุ่ม`
+    : `ยังไม่มีข้อมูลเดือน ${doaReport.previousMonth} · ตั้งยอดยกมาเป็น 0 และนำยอดเดือนนี้คำนวณเป็นยอดเพิ่มขึ้น`;
   $("doaBaselineMsg").textContent=note;
   const summaryHtml=`<div class="doa-title">DEAD ON ARRIVAL (DOA)</div><div class="doa-date">${esc(doaMonthLabel(doaReport.month))}</div><div class="doa-section-title">สรุปยอด DOA</div><div class="table-wrap"><table class="doa-table"><thead><tr><th>รายละเอียด</th><th>ยอดยกมา</th><th>เพิ่มขึ้น</th><th>ลดลง</th><th>คงเหลือ</th><th>TOTAL (Cost)</th></tr></thead><tbody>${summary.map(r=>`<tr class="${r.label==="ToTal"?"total":""}"><td>${esc(r.label)}</td><td class="num">${r.opening===null?"-":r.opening.toLocaleString("en-US")}</td><td class="num">${r.increase===null?"-":r.increase.toLocaleString("en-US")}</td><td class="num">${r.decrease===null?"-":r.decrease.toLocaleString("en-US")}</td><td class="num">${r.remaining.toLocaleString("en-US")}</td><td class="num">${doaMoney(r.cost)}</td></tr>`).join("")}</tbody></table></div>`;
   $("doaSummaryFrame").innerHTML=summaryHtml;
@@ -433,7 +466,7 @@ function doaRender(){
 }
 function doaRenderDetails(){if(!doaReport)return;const q=($("doaSearch").value||"").trim().toLowerCase();const shown=doaReport.items.filter(x=>!q||[x.group,x.noINV,x.serial,x.name,x.category,x.status,x.statusCode].join(" ").toLowerCase().includes(q));$("doaDetailRows").innerHTML=shown.length?shown.map(x=>`<tr><td>${esc(x.group)}</td><td>${esc(x.noINV||"-")}</td><td>${esc(x.serial)}</td><td>${esc(x.name||"-")}</td><td>${esc(x.category||"-")}</td><td class="num">${doaMoney(x.cost)}</td><td class="num">${esc(x.age||"-")}</td><td>${esc(x.status||x.statusCode||"-")}</td></tr>`).join(""):`<tr><td colspan="8" class="empty">ไม่พบรายการ</td></tr>`;}
 async function importDoaFile(file){
-  if(!file)return;$("doaUploadMsg").textContent="กำลังอ่านไฟล์และเปรียบเทียบข้อมูล...";
+  if(!file)return;$("doaUploadMsg").textContent="กำลังอ่านไฟล์และคำนวณยอดรวมเทียบกับเดือนก่อน...";
   try{
     if(!window.XLSX)throw new Error("โหลดระบบอ่าน Excel ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต");
     const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});
