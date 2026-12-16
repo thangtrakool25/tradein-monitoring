@@ -374,6 +374,7 @@ const DOA_STATUS_ROWS=[
 ];
 const DOA_GROUPS=["Apple main product","Apple Accy","HUAWEI","Third Party Accy"];
 function doaNum(v){if(v===null||v===undefined||v==="")return 0;const n=Number(String(v).replace(/,/g,"").trim());return Number.isFinite(n)?n:0;}
+function doaMoney(v){return doaNum(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
 function doaVal(o,keys){for(const k of keys){if(o[k]!==undefined&&o[k]!==null&&String(o[k]).trim()!=="")return o[k];}return "";}
 function doaNormalizeSheetName(value){
   return String(value??"")
