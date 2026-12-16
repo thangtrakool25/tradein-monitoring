@@ -25,7 +25,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 @media(max-width:500px){.cards{grid-template-columns:1fr 1fr}.metric{font-size:24px}main{padding:12px}.panel{padding:12px}}
 
 /* Inventory Aging Alert - integrated menu */
-.aging-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+.aging-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
 .aging-policy-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
 .aging-policy{display:flex;flex-direction:column;gap:7px;padding:13px;border:1px solid var(--line);border-radius:10px;background:#f8fafc;font-size:12px}
 .aging-policy b{font-size:13px;color:#26364f}
@@ -40,6 +40,34 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .aging-pagination label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px}
 .aging-pagination button:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:950px){.aging-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.aging-policy-grid{grid-template-columns:1fr}.aging-filters input{min-width:100%}}
+/* Inventory Aging charts */
+.aging-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+.aging-chart-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px;min-width:0}
+.aging-chart-card h3{font-size:14px;margin:0 0 3px}
+.aging-chart-card .chart-sub{font-size:11px;color:var(--muted);margin-bottom:12px}
+.aging-chart-layout{display:grid;grid-template-columns:170px minmax(0,1fr);align-items:center;gap:14px}
+.aging-donut{width:164px;height:164px;border-radius:50%;display:grid;place-items:center;margin:auto;position:relative;background:#e9edf3}
+.aging-donut-hole{width:106px;height:106px;border-radius:50%;background:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;box-shadow:0 0 0 1px #edf0f5}
+.aging-donut-hole b{font-size:21px;line-height:1.2;color:var(--ink)}
+.aging-donut-hole span{font-size:10px;color:var(--muted);max-width:88px;line-height:1.35}
+.aging-legend{display:grid;gap:8px;min-width:0}
+.aging-legend-row{display:grid;grid-template-columns:10px minmax(0,1fr);gap:8px;align-items:start;font-size:12px}
+.aging-swatch{width:10px;height:10px;border-radius:3px;margin-top:4px}
+.aging-legend-row b{display:block;font-size:12px;line-height:1.35}
+.aging-legend-row small{display:block;color:var(--muted);font-size:10px;line-height:1.45;margin-top:2px}
+.aging-branch-chart{display:grid;gap:10px}
+.aging-branch-row{display:grid;grid-template-columns:62px minmax(0,1fr) 132px;gap:9px;align-items:center;font-size:11px}
+.aging-branch-code{font-weight:750}
+.aging-bars{display:grid;gap:4px;min-width:0}
+.aging-bar-track{height:8px;border-radius:20px;background:#edf1f6;overflow:hidden}
+.aging-bar-fill{height:100%;border-radius:20px;min-width:0}
+.aging-branch-values{text-align:right;color:var(--muted);font-size:10px;line-height:1.45}
+.aging-chart-empty{border:1px dashed var(--line);border-radius:10px;padding:24px;text-align:center;color:var(--muted);font-size:12px}
+.aging-chart-foot{margin-top:9px;padding-top:8px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}
+@media(max-width:1150px){.aging-branch-row{grid-template-columns:55px minmax(0,1fr) 115px}}
+@media(max-width:950px){.aging-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.aging-policy-grid{grid-template-columns:1fr}.aging-filters input{min-width:100%}.aging-chart-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.aging-chart-layout{grid-template-columns:1fr}.aging-branch-row{grid-template-columns:48px minmax(0,1fr) 105px}.aging-donut{width:150px;height:150px}.aging-donut-hole{width:98px;height:98px}}
+
 
 </style>
 </head>
@@ -143,6 +171,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
       <div class="card"><div class="metric-label">Sales Acceleration (181–365 วัน)</div><div class="metric amber" id="agingSales">0</div><div class="note">Promotion / Bundle / โอนสาขา</div></div>
       <div class="card"><div class="metric-label">Return & Clearance (366–1,000 วัน)</div><div class="metric red" id="agingReturns">0</div><div class="note">เจรจาคืน Supplier / CN / Clearance</div></div>
       <div class="card"><div class="metric-label">Inventory Disposition (&gt;1,000 วัน)</div><div class="metric red" id="agingDisposition">0</div><div class="note">ขายล็อต / บริจาค / Write-off</div></div>
+      <div class="card"><div class="metric-label">มูลค่าทุนตามตัวกรอง (Cost_beforeVat)</div><div class="metric" id="agingTotalCost">0.00</div><div class="note">เปลี่ยนตามตัวกรองด้านล่าง</div></div>
     </div>
     <div class="report-summary">
       <div class="summary-chip">เตือนสีเหลือง (325–355 วัน) <b id="agingYellow">0</b></div>
@@ -168,6 +197,13 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
       <select id="agingPaymentFilter"><option value="">ทุกประเภท Payment Term</option><option value="consignment">Consignment / ฝากขาย</option><option value="purchase">ซื้อขาด</option><option value="unknown">ตรวจสอบ Payment Term</option></select>
       <select id="agingColorFilter"><option value="">ทุกสีอายุสินค้า</option><option value="green">เขียว 1–324 วัน</option><option value="yellow">เหลือง 325–355 วัน</option><option value="red">แดง 356 วันขึ้นไป</option><option value="unknown">ไม่พบอายุ</option></select>
       <input id="agingSearch" type="search" placeholder="ค้นหา SN / UPC / noINV / ชื่อสินค้า">
+    </div>
+    <div class="aging-chart-grid" id="agingChartGrid">
+      <div class="aging-chart-card"><h3>สัดส่วนสินค้าตามมาตรการ</h3><div class="chart-sub">คิดเป็นเปอร์เซ็นต์จากจำนวนสินค้า และแสดงสัดส่วนมูลค่าทุนของแต่ละกลุ่ม</div><div class="aging-chart-layout"><div id="agingActionDonut"></div><div class="aging-legend" id="agingActionLegend"></div></div><div class="aging-chart-foot">Consignment แยกเป็นสินค้าฝากขายและต้องคืน Supplier ไม่รวมเป็นสินค้าซื้อขาด</div></div>
+      <div class="aging-chart-card"><h3>สัดส่วนมูลค่าทุนตามมาตรการ</h3><div class="chart-sub">Cost_beforeVat รวมและเปอร์เซ็นต์ของแต่ละกลุ่ม เทียบกับมูลค่าทุนรวมที่กรองได้</div><div class="aging-chart-layout"><div id="agingCostDonut"></div><div class="aging-legend" id="agingCostLegend"></div></div><div class="aging-chart-foot">รายการที่ไม่มี Cost หรือ Cost เป็นศูนย์จะไม่เพิ่มมูลค่าให้กราฟ แต่ยังนับเป็นจำนวนสินค้า</div></div>
+      <div class="aging-chart-card"><h3>สถานะสีแจ้งเตือนตามอายุสินค้า</h3><div class="chart-sub">สัดส่วนจำนวนสินค้าในแต่ละช่วงสี: เขียว / เหลือง / แดง</div><div class="aging-chart-layout"><div id="agingColorDonut"></div><div class="aging-legend" id="agingColorLegend"></div></div><div class="aging-chart-foot">เขียว 1–324 วัน · เหลือง 325–355 วัน · แดง 356 วันขึ้นไป</div></div>
+      <div class="aging-chart-card"><h3>สัดส่วน Consignment และซื้อขาด</h3><div class="chart-sub">จำนวนและสัดส่วนของประเภท Payment Term รวมรายการที่ต้องตรวจสอบ</div><div class="aging-chart-layout"><div id="agingPaymentDonut"></div><div class="aging-legend" id="agingPaymentLegend"></div></div><div class="aging-chart-foot">คำว่า Consign จัดเป็นสินค้าฝากขาย ส่วนค่า Payment Term ที่ไม่อยู่ในรายการที่กำหนดจะแสดงให้ตรวจสอบ</div></div>
+      <div class="aging-chart-card" style="grid-column:1/-1"><h3>เปรียบเทียบสินค้าและมูลค่าทุนแยกตามสาขา</h3><div class="chart-sub">แถบยาวแสดงสัดส่วนจำนวนสินค้า · แถบสีม่วงแสดงสัดส่วน Cost_beforeVat ของสาขาเทียบกับผลลัพธ์ตามตัวกรอง</div><div class="aging-branch-chart" id="agingBranchChart"></div><div class="aging-chart-foot" id="agingBranchChartFoot">เปอร์เซ็นต์จำนวนและมูลค่าคำนวณเทียบกับยอดรวมที่กรองได้</div></div>
     </div>
     <div class="note" id="agingResultsMeta" style="margin:0 0 8px">ยังไม่มีข้อมูล</div>
     <div class="table-wrap aging-table-wrap"><table class="aging-table"><thead id="inventoryAgingHead"></thead><tbody id="inventoryAgingRows"><tr><td class="empty">กรุณานำเข้าไฟล์ Stock Ready</td></tr></tbody></table></div>
@@ -735,6 +771,99 @@ function inventoryAgingGetFiltered() {
     return true;
   });
 }
+function inventoryAgingCostValue(item) {
+  const raw = String(item?.Cost_beforeVat ?? "").trim().replace(/,/g, "");
+  if (!raw) return 0;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : 0;
+}
+function inventoryAgingMoney(value) {
+  return Number(value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function inventoryAgingPercent(value, total) {
+  return total > 0 ? `${(value / total * 100).toFixed(1)}%` : "0.0%";
+}
+function inventoryAgingDonutMarkup(segments, centerValue, centerLabel) {
+  const total = segments.reduce((sum, item) => sum + Math.max(0, item.value), 0);
+  let cursor = 0;
+  const stops = segments.filter(item => item.value > 0).map(item => {
+    const start = cursor;
+    cursor += item.value / total * 100;
+    return `${item.color} ${start.toFixed(3)}% ${cursor.toFixed(3)}%`;
+  });
+  const background = total > 0 ? `conic-gradient(${stops.join(",")})` : "#e9edf3";
+  return `<div class="aging-donut" style="background:${background}"><div class="aging-donut-hole"><b>${esc(String(centerValue))}</b><span>${esc(centerLabel)}</span></div></div>`;
+}
+function inventoryAgingRenderDonut(donutId, legendId, definitions, items, metric = "count") {
+  const values = definitions.map(def => {
+    const matched = items.filter(item => def.match(item));
+    const count = matched.length;
+    const cost = matched.reduce((sum, item) => sum + inventoryAgingCostValue(item), 0);
+    return { ...def, count, cost, value: metric === "cost" ? Math.max(0, cost) : count };
+  });
+  const totalCount = values.reduce((sum, row) => sum + row.count, 0);
+  const totalCost = values.reduce((sum, row) => sum + row.cost, 0);
+  const centerValue = metric === "cost" ? (totalCost > 0 ? `฿${(totalCost / 1000000).toFixed(2)}M` : "฿0") : totalCount.toLocaleString("en-US");
+  const centerLabel = metric === "cost" ? "มูลค่าทุนรวม" : "จำนวนสินค้า";
+  $(donutId).innerHTML = inventoryAgingDonutMarkup(values, centerValue, centerLabel);
+  $(legendId).innerHTML = values.map(row => {
+    const mainLine = metric === "cost"
+      ? `${row.count.toLocaleString("en-US")} ชิ้น · ${inventoryAgingPercent(row.count, totalCount)} ของจำนวน`
+      : `จำนวน ${row.count.toLocaleString("en-US")} ชิ้น · ${inventoryAgingPercent(row.count, totalCount)}`;
+    const secondLine = `Cost ฿${inventoryAgingMoney(row.cost)} · ${inventoryAgingPercent(row.cost, totalCost)} ของมูลค่าทุน`;
+    return `<div class="aging-legend-row"><span class="aging-swatch" style="background:${row.color}"></span><div><b>${esc(row.label)}</b><small>${mainLine}<br>${secondLine}</small></div></div>`;
+  }).join("");
+}
+function inventoryAgingRenderCharts(items) {
+  const totalCount = items.length;
+  const totalCost = items.reduce((sum, item) => sum + inventoryAgingCostValue(item), 0);
+  $("agingTotalCost").textContent = inventoryAgingMoney(totalCost);
+  if (!totalCount) {
+    ["agingActionDonut", "agingCostDonut", "agingColorDonut", "agingPaymentDonut", "agingActionLegend", "agingCostLegend", "agingColorLegend", "agingPaymentLegend"].forEach(id => {
+      const el = $(id); if (el) el.innerHTML = '<div class="aging-chart-empty">ไม่มีข้อมูลตามตัวกรอง</div>';
+    });
+    $("agingBranchChart").innerHTML = '<div class="aging-chart-empty">ไม่มีข้อมูลตามตัวกรอง</div>';
+    $("agingBranchChartFoot").textContent = "เมื่อมีข้อมูล กราฟจะแสดงเปอร์เซ็นต์จำนวนสินค้าและมูลค่าทุนแยกตามสาขา";
+    return;
+  }
+  const actionDefs = [
+    { key: "consignment", label: "Consignment / คืน Supplier", color: "#d9485f", match: x => x.actionKey === "consignment" },
+    { key: "normal", label: "ติดตามตามปกติ", color: "#26966e", match: x => x.actionKey === "normal" },
+    { key: "sales", label: "Sales Acceleration", color: "#d49b22", match: x => x.actionKey === "sales" },
+    { key: "return", label: "Return & Clearance", color: "#e47737", match: x => x.actionKey === "return" },
+    { key: "disposition", label: "Inventory Disposition", color: "#7657c7", match: x => x.actionKey === "disposition" },
+    { key: "payment-check", label: "ตรวจสอบ Payment Term", color: "#64748b", match: x => x.actionKey === "payment-check" },
+    { key: "age-check", label: "ตรวจสอบอายุสินค้า", color: "#9aa4b2", match: x => x.actionKey === "age-check" }
+  ];
+  inventoryAgingRenderDonut("agingActionDonut", "agingActionLegend", actionDefs, items, "count");
+  inventoryAgingRenderDonut("agingCostDonut", "agingCostLegend", actionDefs, items, "cost");
+  const colorDefs = [
+    { label: "เขียว · ปกติ 1–324 วัน", color: "#26966e", match: x => x.alertColor === "green" },
+    { label: "เหลือง · เตือน 325–355 วัน", color: "#d49b22", match: x => x.alertColor === "yellow" },
+    { label: "แดง · เกิน 355 วัน", color: "#d9485f", match: x => x.alertColor === "red" },
+    { label: "ไม่พบอายุสินค้า", color: "#9aa4b2", match: x => x.alertColor === "unknown" }
+  ];
+  inventoryAgingRenderDonut("agingColorDonut", "agingColorLegend", colorDefs, items, "count");
+  const paymentDefs = [
+    { label: "Consignment / ฝากขาย", color: "#d9485f", match: x => x.paymentType === "consignment" },
+    { label: "ซื้อขาด", color: "#26966e", match: x => x.paymentType === "purchase" },
+    { label: "ตรวจสอบ Payment Term", color: "#9aa4b2", match: x => x.paymentType === "unknown" }
+  ];
+  inventoryAgingRenderDonut("agingPaymentDonut", "agingPaymentLegend", paymentDefs, items, "count");
+
+  const branchRows = INVENTORY_AGING_BRANCHES_UI.map(branch => {
+    const matched = items.filter(item => item["StockBranch::branch_code"] === branch);
+    return { branch, count: matched.length, cost: matched.reduce((sum, item) => sum + inventoryAgingCostValue(item), 0) };
+  }).filter(row => row.count > 0).sort((a, b) => b.count - a.count || b.cost - a.cost);
+  const maxCount = Math.max(1, ...branchRows.map(row => row.count));
+  $("agingBranchChart").innerHTML = branchRows.length ? branchRows.map(row => {
+    const countWidth = row.count / maxCount * 100;
+    const costWidth = totalCost > 0 ? row.cost / totalCost * 100 : 0;
+    return `<div class="aging-branch-row"><div class="aging-branch-code">${esc(row.branch)}</div><div class="aging-bars"><div class="aging-bar-track" title="${inventoryAgingPercent(row.count, totalCount)} ของจำนวนสินค้า"><div class="aging-bar-fill" style="width:${countWidth.toFixed(2)}%;background:#3572d4"></div></div><div class="aging-bar-track" title="${inventoryAgingPercent(row.cost, totalCost)} ของมูลค่าทุน"><div class="aging-bar-fill" style="width:${costWidth.toFixed(2)}%;background:#7657c7"></div></div></div><div class="aging-branch-values">${row.count.toLocaleString("en-US")} ชิ้น (${inventoryAgingPercent(row.count, totalCount)})<br>฿${inventoryAgingMoney(row.cost)} (${inventoryAgingPercent(row.cost, totalCost)})</div></div>`;
+  }).join("") : '<div class="aging-chart-empty">ไม่มีข้อมูลสาขาตามตัวกรอง</div>';
+  $("agingBranchChartFoot").textContent = `รวม ${totalCount.toLocaleString("en-US")} รายการ · มูลค่าทุน ฿${inventoryAgingMoney(totalCost)} · ทุกเปอร์เซ็นต์คำนวณจากข้อมูลหลังใช้ตัวกรองทั้งหมด`;
+}
+
 function inventoryAgingRender() {
   const total = inventoryAgingItems.length;
   const count = key => inventoryAgingItems.filter(item => item.actionKey === key).length;
@@ -750,6 +879,7 @@ function inventoryAgingRender() {
   const headings = ["อายุสินค้า", "สถานะ", ...INVENTORY_AGING_COLUMNS_UI];
   $("inventoryAgingHead").innerHTML = `<tr>${headings.map(h => `<th>${esc(h)}</th>`).join("")}</tr>`;
   inventoryAgingFiltered = inventoryAgingGetFiltered();
+  inventoryAgingRenderCharts(inventoryAgingFiltered);
   const pageSize = Math.max(1, Number($("agingPageSize").value) || 50);
   const pageCount = Math.ceil(inventoryAgingFiltered.length / pageSize);
   if (inventoryAgingPage > Math.max(1, pageCount)) inventoryAgingPage = Math.max(1, pageCount);
