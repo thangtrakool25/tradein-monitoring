@@ -376,7 +376,9 @@ function readDoaHistory() {
 }
 
 function writeDoaHistory(history) {
-  fs.writeFileSync(DOA_HISTORY_FILE, JSON.stringify(history, null, 2), "utf8");
+  const tempFile = `${DOA_HISTORY_FILE}.tmp`;
+  fs.writeFileSync(tempFile, JSON.stringify(history, null, 2), "utf8");
+  fs.renameSync(tempFile, DOA_HISTORY_FILE);
 }
 
 app.get("/api/doa/history", (req, res) => {
@@ -398,22 +400,27 @@ app.post("/api/doa/snapshot", (req, res) => {
   const body = req.body || {};
   const month = String(body.month || "");
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ error: "กรุณาระบุเดือนในรูปแบบ YYYY-MM" });
-  if (!Array.isArray(body.items) || !body.items.length) return res.status(400).json({ error: "ไม่พบ Serial Number สำหรับบันทึกข้อมูล DOA" });
+  if (!Array.isArray(body.items)) return res.status(400).json({ error: "รูปแบบรายการ DOA ไม่ถูกต้อง" });
 
   const allowedGroups = new Set(["Apple main product", "Apple Accy", "HUAWEI", "Third Party Accy"]);
   const cleanItems = body.items.map(item => ({
     group: String(item.group || "").trim(),
-    serial: String(item.serial || "").trim().toUpperCase().replace(/\s+/g, ""),
+    sourceGroup: String(item.sourceGroup || item.group || "").trim(),
+    serial: String(item.serial || "").trim().toUpperCase(),
     cost: Number.isFinite(Number(item.cost)) ? Number(item.cost) : 0,
     category: String(item.category || "").trim(),
+    subcategory: String(item.subcategory || "").trim(),
     status: String(item.status || "").trim(),
     statusCode: String(item.statusCode || "").trim()
   })).filter(item => allowedGroups.has(item.group) && item.serial);
-  if (!cleanItems.length) return res.status(400).json({ error: "ข้อมูลที่ส่งมาไม่มี Serial Number ที่ใช้งานได้" });
 
-  // เก็บหนึ่งรายการต่อหนึ่งกลุ่มสินค้าและ Serial Number ป้องกันนับซ้ำ
+  // อนุญาต Snapshot ที่ไม่มีรายการได้ เพื่อให้ระบบบันทึกยอดคงเหลือเป็นศูนย์และคำนวณรายการลดลงในเดือนถัดไป
+  // เก็บหนึ่งรายการต่อหนึ่งกลุ่มสินค้าและ Serial Number ป้องกันการนับซ้ำ
   const unique = new Map();
-  for (const item of cleanItems) unique.set(`${item.group}::${item.serial.toUpperCase().replace(/\s+/g, "")}`, item);
+  for (const item of cleanItems) {
+    const key = `${item.group}::${item.serial}`;
+    if (!unique.has(key)) unique.set(key, item);
+  }
   const snapshot = {
     month,
     sourceFile: String(body.sourceFile || "").slice(0, 250),
