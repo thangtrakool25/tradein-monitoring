@@ -401,6 +401,7 @@ app.post("/api/doa/snapshot", (req, res) => {
   const month = String(body.month || "");
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ error: "กรุณาระบุเดือนในรูปแบบ YYYY-MM" });
   if (!Array.isArray(body.items)) return res.status(400).json({ error: "รูปแบบรายการ DOA ไม่ถูกต้อง" });
+  if (body.items.length > 10000) return res.status(413).json({ error: "จำนวนรายการ DOA มากเกินกว่าที่ระบบรองรับในครั้งเดียว" });
 
   const allowedGroups = new Set(["Apple main product", "Apple Accy", "HUAWEI", "Third Party Accy"]);
   const cleanItems = body.items.map(item => ({
