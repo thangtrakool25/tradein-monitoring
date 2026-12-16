@@ -106,7 +106,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     <div class="report-head"><div><h2>รายงาน DOA Apple</h2><div class="sub">อัปโหลดไฟล์ข้อมูลสินค้า ระบบสร้างหน้าสรุปและรายละเอียดให้อัตโนมัติ พร้อมจำยอดคงเหลือเดือนก่อนเพื่อคำนวณยอดยกมา เพิ่มขึ้น และลดลง</div></div></div>
     <div class="upload" style="margin:14px 0">
       <strong>เลือกไฟล์รายงาน DOA (Excel)</strong>
-      <span class="note">รองรับ .xlsx และ .xls · ใช้ชีตสินค้า Apple main product, Apple Accy, HUAWEI และ Third Party Accy (ไม่ต้องมีชีตสรุป/รายละเอียด)</span><br><br>
+      <span class="note">รองรับ .xlsx และ .xls · ใช้ชีตสินค้า Apple main product, Apple Accy, HUAWEI และ Third Party Accy (ไม่ต้องมีชีตสรุป/รายละเอียด) · รองรับหัวคอลัมน์สถานะซ้ำและไฟล์ที่มีช่วงเซลล์เกินจริง</span><br><br>
       <label for="doaMonth" style="display:inline-block;margin:0 8px 8px 0;font-weight:700">เดือนรายงาน</label><input id="doaMonth" type="month" style="padding:9px;border:1px solid var(--line);border-radius:8px">
       <button class="btn secondary" onclick="document.getElementById('doaFile').click()">เลือกไฟล์ DOA</button>
       <input id="doaFile" type="file" accept=".xlsx,.xls" hidden>
@@ -376,34 +376,83 @@ function doaNum(v){if(v===null||v===undefined||v==="")return 0;const n=Number(St
 function doaVal(o,keys){for(const k of keys){if(o[k]!==undefined&&o[k]!==null&&String(o[k]).trim()!=="")return o[k];}return "";}
 function doaFindSheet(wb,name){const actual=wb.SheetNames.find(n=>String(n).trim().toLowerCase()===name.trim().toLowerCase());return actual?wb.Sheets[actual]:null;}
 function doaRowsFromSheet(wb,sheetName,label){
-  const sheet=doaFindSheet(wb,sheetName);if(!sheet)return [];
-  const raw=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});
-  return raw.filter(o=>String(doaVal(o,["product_sn","Product SN","Serial Number"])).trim()!=="").map(o=>{
+  const sheet=doaFindSheet(wb,sheetName);
+  if(!sheet)return [];
+
+  // บางไฟล์ (โดยเฉพาะ Oct) มี !ref กว้างผิดปกติถึงหลักพันคอลัมน์ทั้งที่ข้อมูลจริงมีไม่ถึง 30 คอลัมน์
+  // จำกัดช่วงอ่านเพื่อลดการค้าง/หน่วยความจำสูง และใช้ header:1 เพื่อรองรับชื่อหัวตารางซ้ำ เช่น "สถานะ"
+  const decoded=XLSX.utils.decode_range(sheet["!ref"]||"A1");
+  const safeRange={s:{r:decoded.s.r,c:decoded.s.c},e:{r:decoded.e.r,c:Math.min(decoded.e.c,79)}};
+  const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false,range:safeRange});
+  const headerRowIndex=matrix.findIndex(row=>row.some(v=>String(v??"").trim().toLowerCase()==="product_sn"));
+  if(headerRowIndex<0)return [];
+  const headers=matrix[headerRowIndex].map(v=>String(v??"").trim());
+  const dataRows=matrix.slice(headerRowIndex+1);
+
+  function getByHeader(row,names){
+    // คงลำดับคอลัมน์เดิมไว้ จึงอ่านได้แม้มีหัว "สถานะ" ซ้ำในชีตเดียวกัน
+    for(const wanted of names){
+      for(let i=0;i<headers.length;i++){
+        if(headers[i]!==wanted)continue;
+        const value=row[i];
+        if(value!==undefined&&value!==null&&String(value).trim()!=="")return value;
+      }
+    }
+    return "";
+  }
+
+  const result=[];
+  for(const row of dataRows){
+    const serialValue=getByHeader(row,["product_sn","Product SN","Serial Number"]);
+    const serial=String(serialValue??"").trim();
+    if(!serial)continue;
+
+    const category=getByHeader(row,["ProductStore::product_Category","product_Category","Category"]);
+    const subcategory=getByHeader(row,["ProductStore::product_SubCategory","product_SubCategory","SubCategory"]);
     const item={
       group:label,sourceGroup:label,
-      date:doaVal(o,["date_stock"]),noINV:doaVal(o,["noINV","NoINV"]),
-      serial:String(doaVal(o,["product_sn","Product SN","Serial Number"])).trim(),
-      name:doaVal(o,["ProductStore::product_name","product_name","Product Name"]),
-      category:doaVal(o,["ProductStore::product_Category","product_Category","Category"]),
-      subcategory:doaVal(o,["ProductStore::product_SubCategory","product_SubCategory","SubCategory"]),
-      cost:doaNum(doaVal(o,["Cost_beforeVat","Cost Before Vat","cost"])),
-      age:doaVal(o,["age_inStock","ageInStock"]),
-      status:doaVal(o,["สถานะ","สถานะ.1","สถานะ_1","Status"]),
-      statusCode:doaVal(o,["status","Status Code"]),
-      brand:doaVal(o,["ProductStore::product_brand"]),model:doaVal(o,["ProductStore::product_model"])
+      date:getByHeader(row,["date_stock"]),
+      noINV:getByHeader(row,["noINV","NoINV"]),
+      serial,
+      name:getByHeader(row,["ProductStore::product_name","product_name","Product Name"]),
+      category,subcategory,
+      cost:doaNum(getByHeader(row,["Cost_beforeVat","Cost Before Vat","cost"])),
+      age:getByHeader(row,["age_inStock","ageInStock"]),
+      // สถานะทางธุรกิจอยู่ในคอลัมน์ "สถานะ" หรือ "STATUS" (ตัวใหญ่)
+      // ส่วนคอลัมน์ "status" ตัวเล็กเป็นรหัส DOA/Ready ที่ใช้กรองรายการ
+      status:getByHeader(row,["สถานะ","STATUS"]),
+      statusCode:getByHeader(row,["status","Status Code"]),
+      brand:getByHeader(row,["ProductStore::product_brand"]),
+      model:getByHeader(row,["ProductStore::product_model"])
     };
-    item.group=doaCanonicalGroup(item);
-    return item;
-  });
+    // เก็บกลุ่มตามชีตที่ผู้ใช้ส่งมาไว้สำหรับแสดงยอดของเดือนปัจจุบัน
+    // การจัดกลุ่ม Pencil ข้ามเดือนจะทำเฉพาะตอนสร้าง Snapshot เพื่อเทียบเดือนถัดไป
+    result.push(item);
+  }
+  return result;
 }
+
 function doaCategory(item){
-  const s=`${item.subcategory||""} ${item.category||""} ${item.name||""}`.toLowerCase();
-  if(s.includes("airpods"))return "AirPods";
-  if(s.includes("pencil"))return "Pencil";
-  if(s.includes("ipad"))return "iPad";
-  if(s.includes("iphone"))return "iPhone";
-  if(s.includes("mac"))return "Mac";
-  if(s.includes("watch"))return "Watch";
+  const category=String(item.category||"").trim().toLowerCase();
+  const subcategory=String(item.subcategory||"").trim().toLowerCase();
+  // Apple Pencil อยู่ใน Category = Apple Accy แต่ SubCategory = Pencil
+  if(subcategory.includes("pencil"))return "Pencil";
+  // สินค้าหลักให้ยึด ProductStore::product_Category เป็นหลัก
+  // ไม่เดาจากชื่อสินค้า เพราะ iPhone Case ไม่ใช่ iPhone main product
+  if(category.includes("airpods"))return "AirPods";
+  if(category==="ipad"||category.includes("ipad "))return "iPad";
+  if(category==="iphone"||category.includes("iphone "))return "iPhone";
+  if(category==="mac"||category.includes("macbook")||category==="mac")return "Mac";
+  if(category.includes("watch")||category==="apple watch")return "Watch";
+  // fallback เฉพาะกรณีไฟล์ไม่มี Category แต่มีข้อมูลจาก SubCategory/ชื่อสินค้า
+  if(!category){
+    const fallback=`${subcategory} ${String(item.name||"").toLowerCase()}`;
+    if(fallback.includes("airpods"))return "AirPods";
+    if(fallback.includes("ipad"))return "iPad";
+    if(fallback.includes("iphone")&&!fallback.includes("case"))return "iPhone";
+    if(fallback.includes("macbook")||fallback.includes("imac"))return "Mac";
+    if(fallback.includes("watch"))return "Watch";
+  }
   return "อื่น ๆ";
 }
 function doaCanonicalGroup(item){
@@ -416,22 +465,25 @@ function doaSerialKey(value){
   // ทำความสะอาดเฉพาะช่องว่างหัวท้ายและตัวพิมพ์เล็ก/ใหญ่ ไม่ลบขีดหรือช่องว่างภายใน SN
   return String(value??"").trim().toUpperCase();
 }
-function doaUniqueItems(items){
+function doaUniqueItems(items,canonicalize=true){
   const unique=new Map();let duplicateCount=0;
   for(const original of items){
     const serial=doaSerialKey(original.serial||original.product_sn);
     if(!serial)continue;
-    const item={...original,group:doaCanonicalGroup(original),serial};
-    const key=`${item.group}::${serial}`;
+    const sourceGroup=String(original.sourceGroup||original.group||"").trim();
+    const group=canonicalize?doaCanonicalGroup(original):sourceGroup;
+    const item={...original,sourceGroup,group,serial};
+    const key=`${group}::${serial}`;
     if(unique.has(key)){duplicateCount++;continue;}
     unique.set(key,item);
   }
   return {items:[...unique.values()],duplicateCount};
 }
 function doaSummaryRows(current,previous,hasPrevious){
-  // เทียบ product_sn รายตัว หลังปรับกลุ่ม Pencil ให้เป็นกลุ่มเดียวกันทั้งเดือนปัจจุบันและ Snapshot เดิม
-  const currentUnique=doaUniqueItems(current).items;
-  const previousUnique=doaUniqueItems(previous).items;
+  // เดือนปัจจุบันแสดงกลุ่มตามชีตต้นทางเพื่อให้ยอดตรงกับไฟล์อ้างอิงของเดือนนั้น
+  // Snapshot เดือนก่อนจัด Pencil เข้ากลุ่ม Apple main product เพื่อให้เทียบข้ามเดือนได้
+  const currentUnique=doaUniqueItems(current,false).items;
+  const previousUnique=doaUniqueItems(previous,true).items;
   const summaryGroups=[
     {group:"Apple main product",label:"Apple main product",sub:true},
     {group:"Apple Accy",label:"Apple Accy"},
@@ -450,7 +502,7 @@ function doaSummaryRows(current,previous,hasPrevious){
     return {label,opening:hasPrevious?opening:0,increase:hasPrevious?increase:remaining,decrease:hasPrevious?decrease:0,remaining,cost,currentCount:remaining,hasPrevious};
   };
   for(const g of summaryGroups){
-    const now=currentUnique.filter(x=>doaCanonicalGroup(x)===g.group&&doaIsActive(x));
+    const now=currentUnique.filter(x=>String(x.sourceGroup||x.group).trim()===g.group&&doaIsActive(x));
     const old=previousUnique.filter(x=>doaCanonicalGroup(x)===g.group);
     rows.push(make(g.label,now,old));
     if(g.sub){
@@ -460,28 +512,62 @@ function doaSummaryRows(current,previous,hasPrevious){
     }
   }
   const groups=["Apple main product","Apple Accy","HUAWEI"];
-  const allNow=currentUnique.filter(x=>groups.includes(doaCanonicalGroup(x))&&doaIsActive(x));
+  const allNow=currentUnique.filter(x=>groups.includes(String(x.sourceGroup||x.group).trim())&&doaIsActive(x));
   const allOld=previousUnique.filter(x=>groups.includes(doaCanonicalGroup(x)));
   rows.push(make("ToTal",allNow,allOld));
   return rows;
 }
-function doaMonthFromName(name){
-  const m=String(name||"").match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[ _-]*(20\d{2})/i);
-  if(m){const map={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};return `${m[2]}-${String(map[m[1].slice(0,3).toLowerCase()]).padStart(2,"0")}`;}
-  const n=String(name||"").match(/(20\d{2})[-_ ](0?[1-9]|1[0-2])/);return n?`${n[1]}-${String(n[2]).padStart(2,"0")}`:"";
+
+function doaMonthFromName(name,selectedMonth){
+  const text=String(name||"");
+  const map={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  const monthMatch=text.match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*/i);
+  const yearMatch=text.match(/(20\d{2})/);
+  if(monthMatch){
+    const month=map[monthMatch[1].slice(0,3).toLowerCase()];
+    const selectedYear=String(selectedMonth||"").match(/^(20\d{2})-/);
+    const year=yearMatch?yearMatch[1]:(selectedYear?selectedYear[1]:String(new Date().getFullYear()));
+    return `${year}-${String(month).padStart(2,"0")}`;
+  }
+  const numeric=text.match(/(20\d{2})[-_ ](0?[1-9]|1[0-2])/);
+  return numeric?`${numeric[1]}-${String(numeric[2]).padStart(2,"0")}`:"";
 }
+
 function doaMonthLabel(month){if(!month)return "";const [y,m]=month.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("en-US",{month:"short",year:"2-digit"});}
 function doaPrevMonth(month){const [y,m]=month.split("-").map(Number);const d=new Date(y,m-2,1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;}
 function doaIsActive(item){const code=String(item.statusCode||"").trim().toLowerCase();if(code)return code==="doa"||code==="ready";return !!String(item.status||"").trim();}
-function doaStatusKey(status){const s=String(status||"").trim();if(!s)return "";if(s==="ไม่รับเคลม")return "ส่งคืนSupplier / รอCN";if(s==="รอทำคืน Supplier")return "รอSupplierเข้ารับ";if(["SIM-DOA-ทำลาย","ทำลาย"].includes(s))return "ชำรุด/ รอทำลาย";return DOA_STATUS_ROWS.find(x=>x.label===s)?.label||"";}
+function doaStatusKey(status){
+  const s=String(status||"").trim().replace(/\s+/g," ");
+  if(!s||s==="#REF!")return "";
+  if(s==="ไม่รับเคลม")return "ส่งคืนSupplier / รอCN";
+  if(s==="รอทำคืน Supplier")return "รอSupplierเข้ารับ";
+  if(/รอส่งเคลม|รอส่งเครม/.test(s))return "ส่งเคลมSupplier, ASP / ระหว่างดำเนินการ";
+  if(s==="SIM-DOA-ทำลาย"||s==="ทำลาย"||/DOA[- ]ทำลาย$/i.test(s))return "ชำรุด/ รอทำลาย";
+  return DOA_STATUS_ROWS.find(x=>x.label===s)?.label||"";
+}
 function doaBuildDetail(items){
   const rows=DOA_STATUS_ROWS.map(s=>({label:s.label,note:s.note,groups:{}}));
   for(const r of rows)for(const g of DOA_GROUPS)r.groups[g]={units:0,cost:0};
-  for(const item of items){const key=doaStatusKey(item.status);if(!key)continue;const row=rows.find(x=>x.label===key);if(!row)continue;row.groups[item.group].units++;row.groups[item.group].cost+=doaNum(item.cost);}
-  const total={label:"ToTal",note:"",groups:{}};for(const g of DOA_GROUPS)total.groups[g]={units:0,cost:0};
-  for(const r of rows)for(const g of DOA_GROUPS){total.groups[g].units+=r.groups[g].units;total.groups[g].cost+=r.groups[g].cost;}
-  rows.push(total);return rows;
+  for(const item of items){
+    const group=String(item.sourceGroup||item.group||"").trim();
+    if(!DOA_GROUPS.includes(group))continue;
+    const key=doaStatusKey(item.status);
+    if(!key)continue;
+    const row=rows.find(x=>x.label===key);
+    if(!row)continue;
+    row.groups[group].units++;
+    row.groups[group].cost+=doaNum(item.cost);
+  }
+  const total={label:"ToTal",note:"",groups:{}};
+  for(const g of DOA_GROUPS)total.groups[g]={units:0,cost:0};
+  for(const r of rows)for(const g of DOA_GROUPS){
+    total.groups[g].units+=r.groups[g].units;
+    total.groups[g].cost+=r.groups[g].cost;
+  }
+  rows.push(total);
+  return rows;
 }
+
 function doaRender(){
   if(!doaReport)return;
   const items=doaReport.items, summary=doaReport.summaryRows, detail=doaReport.detailRows;
@@ -504,7 +590,7 @@ async function importDoaFile(file){
   try{
     if(!window.XLSX)throw new Error("โหลดระบบอ่าน Excel ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต");
     const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});
-    const monthFromName=doaMonthFromName(file.name);if(monthFromName)$("doaMonth").value=monthFromName;
+    const monthFromName=doaMonthFromName(file.name,$("doaMonth").value);if(monthFromName)$("doaMonth").value=monthFromName;
     const month=$("doaMonth").value;if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new Error("กรุณาเลือกเดือนของรายงานก่อนอัปโหลด");
 
     const missingSheets=DOA_SHEETS.filter(s=>!wb.SheetNames.some(n=>String(n).trim().toLowerCase()===s.name.trim().toLowerCase()));
@@ -514,9 +600,15 @@ async function importDoaFile(file){
     DOA_SHEETS.forEach(s=>{sourceItems=sourceItems.concat(doaRowsFromSheet(wb,s.name,s.label));});
     if(!sourceItems.length)throw new Error("ไม่พบข้อมูล product_sn ในชีตสินค้า กรุณาตรวจคอลัมน์ product_sn");
 
-    const uniqueResult=doaUniqueItems(sourceItems);
+    const uniqueResult=doaUniqueItems(sourceItems,false);
     const items=uniqueResult.items;
-    const activeUnique=doaUniqueItems(items.filter(doaIsActive)).items;
+    const activeCurrent=doaUniqueItems(items.filter(doaIsActive),false).items;
+    const snapshotResult=doaUniqueItems(activeCurrent,true);
+    const activeSnapshot=snapshotResult.items;
+    if(!activeCurrent.length){
+      const codes=[...new Set(sourceItems.map(x=>String(x.statusCode||"").trim()).filter(Boolean))].slice(0,8);
+      throw new Error(`อ่านพบ ${sourceItems.length.toLocaleString("en-US")} รายการ แต่ไม่พบรหัส status เป็น DOA หรือ Ready จึงยังไม่บันทึก Snapshot เพื่อป้องกันข้อมูลเดือนเดิมถูกเขียนทับ${codes.length?` (รหัสที่พบ: ${codes.join(", ")})`:""}`);
+    }
     const previousMonth=doaPrevMonth(month);
     let previous=[];let hasPrevious=false;
     const prevRes=await fetch(`/api/doa/snapshot/${previousMonth}`);
@@ -528,10 +620,10 @@ async function importDoaFile(file){
       throw new Error("ไม่สามารถอ่าน Snapshot เดือน "+previousMonth+" จาก Server ได้");
     }
 
-    const summaryRows=doaSummaryRows(activeUnique,previous,hasPrevious);
+    const summaryRows=doaSummaryRows(activeCurrent,previous,hasPrevious);
     const detailRows=doaBuildDetail(items);
-    const snapshotItems=activeUnique.map(x=>({
-      group:x.group,sourceGroup:x.sourceGroup,serial:doaSerialKey(x.serial),
+    const snapshotItems=activeSnapshot.map(x=>({
+      group:doaCanonicalGroup(x),sourceGroup:x.sourceGroup,serial:doaSerialKey(x.serial),
       cost:x.cost,category:doaCategory(x),subcategory:x.subcategory,
       status:x.status,statusCode:x.statusCode
     }));
@@ -541,10 +633,11 @@ async function importDoaFile(file){
     });
     if(!saveRes.ok){const e=await saveRes.json().catch(()=>({}));throw new Error(e.error||"บันทึกข้อมูลรายเดือนลง Server ไม่สำเร็จ");}
 
-    doaReport={items,activeItems:activeUnique,summaryRows,detailRows,fileName:file.name,month,previousMonth,hasPrevious,createdAt:new Date()};
+    doaReport={items,activeItems:activeCurrent,summaryRows,detailRows,fileName:file.name,month,previousMonth,hasPrevious,createdAt:new Date()};
     $("doaReportArea").style.display="block";
-    const duplicateNote=uniqueResult.duplicateCount?` · ตัด SN ซ้ำ ${uniqueResult.duplicateCount.toLocaleString("en-US")} รายการ`:"";
-    $("doaUploadMsg").innerHTML=`<span style="color:var(--green);font-weight:700">อ่านไฟล์และบันทึกข้อมูลสำเร็จ</span> · อ่าน ${sourceItems.length.toLocaleString("en-US")} แถว · ใช้ ${items.length.toLocaleString("en-US")} SN ไม่ซ้ำ${duplicateNote} · ยอดคงเหลือ ${activeUnique.length.toLocaleString("en-US")} SN`;
+    const duplicateTotal=uniqueResult.duplicateCount+snapshotResult.duplicateCount;
+    const duplicateNote=duplicateTotal?` · ตัด SN ซ้ำ ${duplicateTotal.toLocaleString("en-US")} รายการ`:"";
+    $("doaUploadMsg").innerHTML=`<span style="color:var(--green);font-weight:700">อ่านไฟล์และบันทึกข้อมูลสำเร็จ</span> · อ่าน ${sourceItems.length.toLocaleString("en-US")} แถว · ใช้ ${items.length.toLocaleString("en-US")} SN ไม่ซ้ำ${duplicateNote} · ยอดคงเหลือ ${activeCurrent.length.toLocaleString("en-US")} SN`;
     doaRender();showDoaTab("summary");
   }catch(e){$("doaUploadMsg").innerHTML=`<span style="color:var(--red)">${esc(e.message)}</span>`;}
 }
@@ -560,7 +653,7 @@ async function printDoaPdf(){
   box.innerHTML=`<style>.pdf-title{text-align:center;font-size:21px;font-weight:800;margin:0 0 4px}.pdf-date{text-align:center;color:#64748b;margin:0 0 14px}.pdf-frame{border:1.5px solid #26364f;padding:12px;margin:10px 0;page-break-inside:avoid}.pdf-head{font-size:14px;font-weight:800;border-bottom:2px solid #26364f;padding-bottom:5px;margin:0 0 8px}table{width:100%;border-collapse:collapse;font-size:8px}th,td{border:1px solid #303b4d;padding:4px}th{background:#e9eef5;text-align:center}.num{text-align:right;white-space:nowrap}.total td{background:#f6c7ad;font-weight:bold}</style><div class="pdf-frame"><div class="pdf-title">DEAD ON ARRIVAL (DOA)</div><div class="pdf-date">${escapePrint(doaMonthLabel(doaReport.month))}</div><div class="pdf-head">สรุป</div><table><thead><tr><th>รายละเอียด</th><th>ยอดยกมา</th><th>เพิ่มขึ้น</th><th>ลดลง</th><th>คงเหลือ</th><th>TOTAL (Cost)</th></tr></thead><tbody>${summary}</tbody></table></div><div class="pdf-frame"><div class="pdf-title">รายละเอียด DOA</div><div class="pdf-date">${escapePrint(doaMonthLabel(doaReport.month))}</div><table><thead><tr><th rowspan="2">รายละเอียด</th><th rowspan="2">หมายเหตุ</th>${DOA_GROUPS.map(g=>`<th colspan="2">${escapePrint(g)}</th>`).join("")}<th colspan="2">TOTAL</th></tr><tr>${[...DOA_GROUPS,"TOTAL"].map(()=>"<th>Units</th><th>Cost_beforeVat</th>").join("")}</tr></thead><tbody>${detail}</tbody></table></div>`;
   document.body.appendChild(box);try{await html2pdf().set({margin:8,filename:`DOA_Apple_Report_${doaReport.month}.pdf`,image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},jsPDF:{unit:"mm",format:"a4",orientation:"landscape"},pagebreak:{mode:["css","legacy"]}}).from(box).save();}catch(e){alert("บันทึก PDF ไม่สำเร็จ: "+e.message);}finally{box.remove();}
 }
-$("doaFile").addEventListener("change",e=>importDoaFile(e.target.files[0]));$("doaSummaryTab").addEventListener("click",()=>showDoaTab("summary"));$("doaDetailTab").addEventListener("click",()=>showDoaTab("detail"));$("doaSearch").addEventListener("input",doaRenderDetails);$("doaExcelBtn").addEventListener("click",exportDoaExcel);$("doaPdfBtn").addEventListener("click",printDoaPdf);
+$("doaFile").addEventListener("change",e=>{const file=e.target.files&&e.target.files[0];if(file)importDoaFile(file).finally(()=>{e.target.value="";});});$("doaSummaryTab").addEventListener("click",()=>showDoaTab("summary"));$("doaDetailTab").addEventListener("click",()=>showDoaTab("detail"));$("doaSearch").addEventListener("input",doaRenderDetails);$("doaExcelBtn").addEventListener("click",exportDoaExcel);$("doaPdfBtn").addEventListener("click",printDoaPdf);
 async function loadData(){try{const response=await fetch("/api/data");if(!response.ok)throw new Error("โหลดข้อมูลจาก Server ไม่สำเร็จ");const data=await response.json();if(Array.isArray(data.items)){rows=data.items.map(x=>({...x,date:x.date?new Date(x.date):null,ageInStock:x.ageInStock??x.age_inStock??null,ageOfInv:x.ageOfInv??x.age_ofINV??null,product_sn:x.product_sn??x.serial??"",noINV:x.noINV??""}));localStorage.setItem("tradein_rows",JSON.stringify(rows));render();}}catch(error){console.warn(error.message);try{const saved=JSON.parse(localStorage.getItem("tradein_rows")||"[]");rows=saved.map(x=>({...x,date:x.date?new Date(x.date):null}));render();}catch(_){}}}
 const nowForMonth=new Date();$("monthlyReportMonth").value=`${nowForMonth.getFullYear()}-${String(nowForMonth.getMonth()+1).padStart(2,"0")}`;$("doaMonth").value=`${nowForMonth.getFullYear()}-${String(nowForMonth.getMonth()+1).padStart(2,"0")}`;
 loadData();
