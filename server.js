@@ -403,7 +403,7 @@ app.post("/api/doa/snapshot", (req, res) => {
   const allowedGroups = new Set(["Apple main product", "Apple Accy", "HUAWEI", "Third Party Accy"]);
   const cleanItems = body.items.map(item => ({
     group: String(item.group || "").trim(),
-    serial: String(item.serial || "").trim(),
+    serial: String(item.serial || "").trim().toUpperCase().replace(/\s+/g, ""),
     cost: Number.isFinite(Number(item.cost)) ? Number(item.cost) : 0,
     category: String(item.category || "").trim(),
     status: String(item.status || "").trim(),
@@ -413,7 +413,7 @@ app.post("/api/doa/snapshot", (req, res) => {
 
   // เก็บหนึ่งรายการต่อหนึ่งกลุ่มสินค้าและ Serial Number ป้องกันนับซ้ำ
   const unique = new Map();
-  for (const item of cleanItems) unique.set(`${item.group}::${item.serial}`, item);
+  for (const item of cleanItems) unique.set(`${item.group}::${item.serial.toUpperCase().replace(/\s+/g, "")}`, item);
   const snapshot = {
     month,
     sourceFile: String(body.sourceFile || "").slice(0, 250),
