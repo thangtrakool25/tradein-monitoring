@@ -498,8 +498,8 @@ function inventoryAction(age, paymentType) {
 }
 function inventoryAlertColor(age) {
   if (age === null) return { key: "unknown", label: "ไม่พบอายุสินค้า" };
-  if (age >= 356) return { key: "red", label: "เกิน 355 วัน" };
-  if (age >= 325) return { key: "yellow", label: "เตือนล่วงหน้า 30 วัน" };
+  if (age >= 366) return { key: "red", label: "เกิน 365 วัน" };
+  if (age >= 336) return { key: "yellow", label: "เตือนล่วงหน้า 30 วัน" };
   return { key: "green", label: "ปกติ" };
 }
 function inventoryCurrentData() {
