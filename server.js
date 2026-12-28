@@ -497,10 +497,14 @@ function inventoryAction(age, paymentType) {
   return { key: "disposition", label: "Inventory Disposition", note: "WH: คัดแยก ตรวจสภาพ จัดทำ List และนำเสนอทำลาย · PM / ACC: ขายล็อต บริจาค โปรโมชั่น หรือ Write-off / ทำลายสินค้า" };
 }
 function inventoryAlertColor(age) {
-  if (age === null) return { key: "unknown", label: "ไม่พบอายุสินค้า" };
-  if (age >= 366) return { key: "red", label: "เกิน 365 วัน" };
-  if (age >= 336) return { key: "yellow", label: "เตือนล่วงหน้า 30 วัน" };
-  return { key: "green", label: "ปกติ" };
+  if (age === null || !Number.isFinite(Number(age)) || Number(age) < 1) {
+    return { key: "unknown", label: "ไม่พบอายุสินค้าหรืออายุไม่ถูกต้อง" };
+  }
+  const days = Number(age);
+  // สีแดงเริ่มตั้งแต่ 365 วัน; สีเหลืองมีผลเฉพาะ 336–364 วัน
+  if (days >= 365) return { key: "red", label: "365 วันขึ้นไป" };
+  if (days >= 336) return { key: "yellow", label: "เตือนล่วงหน้า 30 วัน (336–364 วัน)" };
+  return { key: "green", label: "ปกติ (1–335 วัน)" };
 }
 function inventoryCurrentData() {
   try {
