@@ -178,8 +178,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
  <div class="card"><div class="metric-label">มูลค่าสินค้าฝากขาย</div><div class="metric" id="agingConsignmentCost">0.00</div><div class="note">แสดงแยก ไม่รวมเป็นเงินทุน Non-Consignment</div></div>
  </div>
  <div class="report-summary">
- <div class="summary-chip">เตือนสีเหลือง (336–365 วัน) <b id="agingYellow">0</b></div>
- <div class="summary-chip">เกิน 365 วัน (366 วันขึ้นไป) <b id="agingRed">0</b></div>
+ <div class="summary-chip">เตือนสีเหลือง (336–364 วัน) <b id="agingYellow">0</b></div>
+ <div class="summary-chip">สีแดง (365 วันขึ้นไป) <b id="agingRed">0</b></div>
  <div class="summary-chip">ต้องดำเนินการทั้งหมด <b id="agingNeedsAction">0</b></div>
  </div>
  <div class="aging-policy-grid">
@@ -204,13 +204,13 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
  <option value="consignment">เฉพาะสินค้า Consignment / ฝากขาย</option>
  <option value="unknown">เฉพาะ Payment Term ที่ต้องตรวจสอบ</option>
  </select>
- <select id="agingColorFilter"><option value="">ทุกสีอายุสินค้า</option><option value="green">เขียว 1–335 วัน</option><option value="yellow">เหลือง 336–365 วัน</option><option value="red">แดง 366 วันขึ้นไป</option><option value="unknown">ไม่พบอายุ</option></select>
+ <select id="agingColorFilter"><option value="">ทุกสีอายุสินค้า</option><option value="green">เขียว 1–335 วัน</option><option value="yellow">เหลือง 336–364 วัน</option><option value="red">แดง 365 วันขึ้นไป</option><option value="unknown">ไม่พบอายุ</option></select>
  <input id="agingSearch" type="search" placeholder="ค้นหา SN / UPC / noINV / ชื่อสินค้า">
  </div>
  <div class="aging-chart-grid" id="agingChartGrid">
  <div class="aging-chart-card"><h3>สัดส่วนสินค้าตามมาตรการ</h3><div class="chart-sub">คิดเป็นเปอร์เซ็นต์จากจำนวนสินค้า และแสดงสัดส่วนมูลค่าทุนของแต่ละกลุ่ม</div><div class="aging-chart-layout"><div id="agingActionDonut"></div><div class="aging-legend" id="agingActionLegend"></div></div><div class="aging-chart-foot">Consignment แยกเป็นสินค้าฝากขายและต้องคืน Supplier ไม่รวมเป็นสินค้า Non-Consignment</div></div>
  <div class="aging-chart-card"><h3>สัดส่วนมูลค่ารายการตามมาตรการ</h3><div class="chart-sub">Cost_beforeVat และเปอร์เซ็นต์ของแต่ละกลุ่ม โดยแยกมูลค่า Non-Consignment กับ Consignment</div><div class="aging-chart-layout"><div id="agingCostDonut"></div><div class="aging-legend" id="agingCostLegend"></div></div><div class="aging-chart-foot">รายการที่ไม่มี Cost หรือ Cost เป็นศูนย์จะไม่เพิ่มมูลค่าให้กราฟ แต่ยังนับเป็นจำนวนสินค้า</div></div>
- <div class="aging-chart-card"><h3>สถานะสีแจ้งเตือนตามอายุสินค้า</h3><div class="chart-sub">สัดส่วนจำนวนสินค้าในแต่ละช่วงสี: เขียว / เหลือง / แดง</div><div class="aging-chart-layout"><div id="agingColorDonut"></div><div class="aging-legend" id="agingColorLegend"></div></div><div class="aging-chart-foot">เขียว 1–335 วัน · เหลือง 336–365 วัน · แดง 366 วันขึ้นไป</div></div>
+ <div class="aging-chart-card"><h3>สถานะสีแจ้งเตือนตามอายุสินค้า</h3><div class="chart-sub">สัดส่วนจำนวนสินค้าในแต่ละช่วงสี: เขียว / เหลือง / แดง</div><div class="aging-chart-layout"><div id="agingColorDonut"></div><div class="aging-legend" id="agingColorLegend"></div></div><div class="aging-chart-foot">เขียว 1–335 วัน · เหลือง 336–364 วัน · แดง 365 วันขึ้นไป</div></div>
  <div class="aging-chart-card"><h3>สัดส่วน Consignment และ Non-Consignment</h3><div class="chart-sub">จำนวนและสัดส่วนของประเภท Payment Term รวมรายการที่ต้องตรวจสอบ</div><div class="aging-chart-layout"><div id="agingPaymentDonut"></div><div class="aging-legend" id="agingPaymentLegend"></div></div><div class="aging-chart-foot">คำว่า Consign จัดเป็นสินค้าฝากขาย ส่วนค่า Payment Term ที่ไม่อยู่ในรายการที่กำหนดจะแสดงให้ตรวจสอบ</div></div>
  <div class="aging-chart-card" style="grid-column:1/-1"><h3>เปรียบเทียบสินค้าและมูลค่าทุนแยกตามสาขา</h3><div class="chart-sub">แถบยาวแสดงสัดส่วนจำนวนสินค้า · แถบสีม่วงแสดงสัดส่วน Cost_beforeVat ของสาขาเทียบกับผลลัพธ์ตามตัวกรอง</div><div class="aging-branch-chart" id="agingBranchChart"></div><div class="aging-chart-foot" id="agingBranchChartFoot">เปอร์เซ็นต์จำนวนและมูลค่าคำนวณเทียบกับยอดรวมที่กรองได้</div></div>
  </div>
@@ -851,8 +851,8 @@ function inventoryAgingRenderCharts(items) {
  inventoryAgingRenderDonut("agingCostDonut", "agingCostLegend", actionDefs, items, "cost");
  const colorDefs = [
  { label: "เขียว · ปกติ 1–335 วัน", color: "#26966e", match: x => x.alertColor === "green" },
- { label: "เหลือง · เตือน 336–365 วัน", color: "#d49b22", match: x => x.alertColor === "yellow" },
- { label: "แดง · เกิน 365 วัน", color: "#d9485f", match: x => x.alertColor === "red" },
+ { label: "เหลือง · เตือน 336–364 วัน", color: "#d49b22", match: x => x.alertColor === "yellow" },
+ { label: "แดง · 365 วันขึ้นไป", color: "#d9485f", match: x => x.alertColor === "red" },
  { label: "ไม่พบอายุสินค้า", color: "#9aa4b2", match: x => x.alertColor === "unknown" }
  ];
  inventoryAgingRenderDonut("agingColorDonut", "agingColorLegend", colorDefs, items, "count");
@@ -1099,8 +1099,8 @@ function inventoryAgingExport() {
  { รายการ: "มูลค่าทุนสินค้า Non-Consignment (Cost_beforeVat)", ค่า: purchaseCost },
  { รายการ: "มูลค่าสินค้าฝากขาย (Cost_beforeVat) — แสดงแยก ไม่รวมทุน Non-Consignment", ค่า: consignmentCost },
  { รายการ: "Cost_beforeVat รวมทุกรายการ (แสดงแยกตามประเภท)", ค่า: totalCost },
- { รายการ: "แจ้งเตือนสีเหลือง 336–365 วัน", ค่า: items.filter(x => x.alertColor === "yellow").length },
- { รายการ: "แจ้งเตือนสีแดง 366 วันขึ้นไป", ค่า: items.filter(x => x.alertColor === "red").length },
+ { รายการ: "แจ้งเตือนสีเหลือง 336–364 วัน", ค่า: items.filter(x => x.alertColor === "yellow").length },
+ { รายการ: "แจ้งเตือนสีแดง 365 วันขึ้นไป", ค่า: items.filter(x => x.alertColor === "red").length },
  { รายการ: "สินค้าต้องดำเนินการ", ค่า: items.filter(x => x.requiresAction).length }
  ];
  const summaryWs = XLSX.utils.json_to_sheet(summaryRows, { header: ["รายการ", "ค่า"] });
@@ -1128,7 +1128,7 @@ function inventoryAgingExport() {
  });
  inventoryAgingWorkbookSheet(wb, "Action Summary", actionRows, ["มาตรการ", "จำนวนสินค้า", "% ของจำนวน", "มูลค่าทุน Non-Consignment", "% ของทุน Non-Consignment", "มูลค่า Consignment", "% ของมูลค่า Consignment"]);
 
- const colorDefs = [["green", "เขียว 1–335 วัน"], ["yellow", "เหลือง 336–365 วัน"], ["red", "แดง 366 วันขึ้นไป"], ["unknown", "ไม่พบอายุสินค้า"]];
+ const colorDefs = [["green", "เขียว 1–335 วัน"], ["yellow", "เหลือง 336–364 วัน"], ["red", "แดง 365 วันขึ้นไป"], ["unknown", "ไม่พบอายุสินค้า"]];
  const colorRows = colorDefs.map(([key, label]) => {
  const group = items.filter(x => x.alertColor === key);
  const p = group.filter(x => x.paymentType === "purchase");
@@ -1290,7 +1290,7 @@ async function inventoryAgingExportPdf() {
  <table><thead><tr><th>มาตรการ</th><th>จำนวนสินค้า</th><th>% จำนวน</th><th>มูลค่าทุน Non-Consignment</th><th>มูลค่า Consignment</th></tr></thead><tbody>${actionRows}</tbody></table>
  <h2>สรุปเปรียบเทียบรายสาขา</h2>
  <table><thead><tr><th>สาขา</th><th>จำนวนสินค้า</th><th>% จำนวน</th><th>มูลค่าทุน Non-Consignment</th><th>มูลค่า Consignment</th></tr></thead><tbody>${branchRows || '<tr><td colspan="5">ไม่มีข้อมูล</td></tr>'}</tbody></table>
- <div class="pdf-foot">หมายเหตุ: มูลค่า Non-Consignment แสดงแยกจากมูลค่าสินค้าฝากขาย (Consignment) โดยไม่นำมูลค่า Consignment ไปรวมเป็นเงินทุน Non-Consignment · สีแจ้งเตือน: เขียว 1–335 วัน, เหลือง 336–365 วัน, แดง 366 วันขึ้นไป</div>`;
+ <div class="pdf-foot">หมายเหตุ: มูลค่า Non-Consignment แสดงแยกจากมูลค่าสินค้าฝากขาย (Consignment) โดยไม่นำมูลค่า Consignment ไปรวมเป็นเงินทุน Non-Consignment · สีแจ้งเตือน: เขียว 1–335 วัน, เหลือง 336–364 วัน, แดง 365 วันขึ้นไป</div>`;
  report.querySelector("#agingPdfChartMount").appendChild(chartClone);
  document.body.appendChild(report);
  try {
