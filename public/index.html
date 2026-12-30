@@ -376,7 +376,7 @@ function renderMonthlyReport(report){
  $("monthlyReportMeta").textContent=`ไฟล์: ${report.sourceFile||"-"} · สร้างเมื่อ ${new Date(report.createdAt).toLocaleString("th-TH")}`;
  $("monthlyReportSummary").innerHTML=`<div class="summary-chip">สินค้าทั้งหมด <b>${report.total}</b></div><div class="summary-chip">จัดกลุ่มได้ <b>${report.classified}</b></div><div class="summary-chip">ไม่อยู่ในช่วงอายุ <b>${report.unclassified}</b></div><div class="summary-chip">จำนวนสาขา <b>${report.branches.length}</b></div>`;
  const keys=["1-15","16-20","21-30","31-40","41-50","51-60","over-60"];
- $("monthlyReportRows").innerHTML=report.branches.length?report.branches.map(branch=>`<tr><td>${esc(branch.branch)}${branch.branchCode?` <span class="note">(${esc(branch.branchCode)})</span>`:""}</td>${keys.map(key=>`<td style="text-align:right">${branch.buckets[key]||0}</td>`).join("")}<td style="text-align:right;font-weight:800">${branch.total}</td></tr>`).join(""):'<tr><td colspan="9" class="empty">ไม่มีข้อมูลที่จัดกลุ่มได้</td></tr>';
+ $("monthlyReportRows").innerHTML=report.branches.length?report.branches.map(branch=>{const branchDisplay=branch.branchCode||branch.branch||"ไม่ระบุสาข";return `<tr><td>${esc(branchDisplay)}</td>${keys.map(key=>`<td style="text-align:right">${branch.buckets[key]||0}</td>`).join("")}<td style="text-align:right;font-weight:800">${branch.total}</td></tr>`;}).join(""):'<tr><td colspan="9" class="empty">ไม่มีข้อมูลที่จัดกลุ่มได้</td></tr>';
 }
 async function loadMonthlyReportHistory(){
  const body=$("monthlyReportHistory");body.innerHTML='<tr><td colspan="6" class="empty">กำลังโหลด...</td></tr>';
@@ -430,7 +430,7 @@ function printMonthlyReport(){
  const branchRows=(report.branches||[]).map((b,i)=>`
  <tr>
  <td class="center">${i+1}</td>
- <td>${escapePrint(b.branch||"ไม่ระบุสาข")}${b.branchCode?` <span class="code">(${escapePrint(b.branchCode)})</span>`:""}</td>
+ <td>${escapePrint(b.branchCode||b.branch||"ไม่ระบุสาข")}</td>
  ${buckets.map(x=>`<td class="num">${Number(b.buckets?.[x.key]||0).toLocaleString("en-US")}</td>`).join("")}
  <td class="num total-cell">${Number(b.total||0).toLocaleString("en-US")}</td>
  </tr>`).join("");
