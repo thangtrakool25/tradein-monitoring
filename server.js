@@ -166,14 +166,16 @@ app.get("/api/data", (req, res) => {
 // API: Pivot summary แยก age_inStock และสาขา โดยนับ product_sn
 app.get("/api/report/pivot", (req, res) => {
   const data = readData();
-  const items = currentItems(data).filter(item => item.state !== "returned" && item.product_sn.trim());
-  const branches = [...new Set(items.map(item => String(item.branch || "ไม่ระบุสาข").trim() || "ไม่ระบุสาข"))].sort((a, b) => a.localeCompare(b, "th"));
+  const items = currentItems(data).filter(item => item.state !== "returned" && String(item.product_sn || "").trim());
+  // แสดงรหัสสาขาแบบย่อใน Pivot Report; ถ้าไม่มีรหัสจึงใช้ชื่อสาขาเดิม
+  const getBranchDisplay = item => String(item.code || item.branch || "ไม่ระบุสาข").trim() || "ไม่ระบุสาข";
+  const branches = [...new Set(items.map(getBranchDisplay))].sort((a, b) => a.localeCompare(b, "th"));
 
   const buckets = AGE_BUCKETS.map(bucket => {
     const bucketItems = items.filter(item => getAgeBucket(item.ageInStock)?.key === bucket.key);
     const branchCounts = branches.map(branch => ({
       branch,
-      count: bucketItems.filter(item => (String(item.branch || "ไม่ระบุสาข").trim() || "ไม่ระบุสาข") === branch).length
+      count: bucketItems.filter(item => getBranchDisplay(item) === branch).length
     })).filter(row => row.count > 0);
     return { key: bucket.key, label: bucket.label, count: bucketItems.length, branches: branchCounts };
   });
@@ -194,12 +196,12 @@ app.get("/api/report/details", (req, res) => {
   const data = readData();
   const items = currentItems(data).filter(item => {
     if (item.state === "returned" || !String(item.product_sn || "").trim()) return false;
-    const itemBranch = String(item.branch || "ไม่ระบุสาข").trim() || "ไม่ระบุสาข";
+    const itemBranch = String(item.code || item.branch || "ไม่ระบุสาข").trim() || "ไม่ระบุสาข";
     return getAgeBucket(item.ageInStock)?.key === bucket && (branch === "__ALL__" || itemBranch === branch);
   }).map(item => ({
     noINV: item.noINV || "-",
     product_sn: item.product_sn,
-    branch: item.branch || "ไม่ระบุสาข",
+    branch: item.code || item.branch || "ไม่ระบุสาข",
     supplier: item.supplier || "-",
     ageInStock: item.ageInStock,
     ageOfInv: item.ageOfInv,
