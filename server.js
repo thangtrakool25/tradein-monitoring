@@ -278,16 +278,25 @@ app.post("/api/monthly-reports", (req, res) => {
     if (!bucket) { unclassified++; continue; }
     const target = buckets.find(row => row.key === bucket.key);
     target.count++;
-    if (!branchMap.has(item.branch)) {
-      branchMap.set(item.branch, { branch: item.branch, branchCode: item.branchCode, total: 0, buckets: {} });
-      for (const b of AGE_BUCKETS) branchMap.get(item.branch).buckets[b.key] = 0;
+    // ใช้รหัสสาขาเป็น key และชื่อที่แสดง เพื่อไม่ให้สาขาเดียวกันแยกเป็นหลายแถว
+    const branchDisplay = item.branchCode || item.branch || "ไม่ระบุสาข";
+    const branchKey = String(branchDisplay).trim().toUpperCase();
+    if (!branchMap.has(branchKey)) {
+      branchMap.set(branchKey, {
+        branch: branchDisplay,
+        branchCode: item.branchCode,
+        branchName: item.branch,
+        total: 0,
+        buckets: {}
+      });
+      for (const b of AGE_BUCKETS) branchMap.get(branchKey).buckets[b.key] = 0;
     }
-    const branchRow = branchMap.get(item.branch);
+    const branchRow = branchMap.get(branchKey);
     branchRow.total++;
     branchRow.buckets[bucket.key]++;
-    const branchBucket = target.branches.find(row => row.branch === item.branch);
+    const branchBucket = target.branches.find(row => (row.branchCode || row.branch) === branchDisplay);
     if (branchBucket) branchBucket.count++;
-    else target.branches.push({ branch: item.branch, count: 1 });
+    else target.branches.push({ branch: branchDisplay, branchCode: item.branchCode, count: 1 });
   }
 
   const report = {
